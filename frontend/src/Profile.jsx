@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
 import { api } from "./api.js";
 
-export default function Profile({ userId }) {
+export default function Profile({ userId, course }) {
   const [topics, setTopics] = useState([]);
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    Promise.all([api.topics(), api.profile(userId)])
+    Promise.all([api.topics(course), api.profile(userId, course)])
       .then(([t, p]) => { setTopics(t); setProfile(p); })
       .catch((e) => setError(e.message + ". Перевірте, чи запущено бекенд на порту 8000."));
-  }, [userId]);
+  }, [userId, course]);
 
   if (error) return <p className="error">{error}</p>;
   if (!profile) return <p className="muted">Завантаження…</p>;

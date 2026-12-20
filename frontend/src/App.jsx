@@ -1,41 +1,81 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Learn from "./Learn.jsx";
 import Profile from "./Profile.jsx";
 import Teacher from "./Teacher.jsx";
+import { api, clearSession, getSession, setSession } from "./api.js";
+
+function AuthForm({ onDone }) {
+  const [mode, setMode] = useState("login");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const call = mode === "login" ? api.login : api.register;
+      const res = await call(username, password);
+      setSession({ token: res.access_token, username: res.username, role: res.role });
+      onDone();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <main className="card narrow">
+      <h1>Персоналізоване навчання</h1>
+      <p className="muted">{mode === "login" ? "Увійдіть, щоб продовжити." : "Створіть обліковий запис студента."}</p>
+      <form onSubmit={submit} className="stack">
+        <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Ім’я користувача" autoFocus />
+        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Пароль (від 6 символів)" />
+        {error && <p className="error">{error}</p>}
+        <button type="submit" disabled={busy || !username || !password}>
+          {mode === "login" ? "Увійти" : "Зареєструватися"}
+        </button>
+      </form>
+      <p className="muted">
+        {mode === "login" ? "Немає облікового запису? " : "Уже зареєстровані? "}
+        <a href="#" onClick={(e) => { e.preventDefault(); setError(""); setMode(mode === "login" ? "register" : "login"); }}>
+          {mode === "login" ? "Зареєструватися" : "Увійти"}
+        </a>
+      </p>
+    </main>
+  );
+}
 
 export default function App() {
-  const [userId, setUserId] = useState(() => localStorage.getItem("userId") || "");
-  const [draft, setDraft] = useState("");
+  const [session, setSessionState] = useState(getSession());
   const [tab, setTab] = useState("learn");
+  const [courses, setCourses] = useState([]);
+  const [course, setCourse] = useState(() => localStorage.getItem("course") || "");
 
-  const isTeacher = ["teacher", "викладач"].includes(userId.trim().toLowerCase());
+  useEffect(() => {
+    if (!session || session.role === "teacher") return;
+    api.courses().then((list) => {
+      setCourses(list);
+      if (!list.some((c) => c.id === course)) setCourse(list[0]?.id || "");
+    }).catch(() => {});
+  }, [session]);
 
-  const login = (e) => {
-    e.preventDefault();
-    const id = draft.trim();
-    if (!id) return;
-    localStorage.setItem("userId", id);
-    setUserId(id);
+  const pickCourse = (id) => {
+    localStorage.setItem("course", id);
+    setCourse(id);
   };
 
   const logout = () => {
-    localStorage.removeItem("userId");
-    setUserId("");
-    setDraft("");
+    clearSession();
+    setSessionState(null);
   };
 
-  if (!userId) {
-    return (
-      <main className="card narrow">
-        <h1>Персоналізоване навчання</h1>
-        <p className="muted">Введіть ім’я або ідентифікатор, щоб почати. Для кабінету викладача введіть <strong>teacher</strong>.</p>
-        <form onSubmit={login} className="row">
-          <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Наприклад, violetta" autoFocus />
-          <button type="submit">Увійти</button>
-        </form>
-      </main>
-    );
-  }
+  if (!session) return <AuthForm onDone={() => setSessionState(getSession())} />;
+
+  const isTeacher = session.role === "teacher";
 
   return (
     <div className="layout">
@@ -49,12 +89,17 @@ export default function App() {
             <button className={tab === "profile" ? "tab active" : "tab"} onClick={() => setTab("profile")}>Профіль</button>
           </nav>
         )}
+        {!isTeacher && courses.length > 1 && (
+          <select value={course} onChange={(e) => pickCourse(e.target.value)} aria-label="Курс">
+            {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+          </select>
+        )}
         <span className="muted">
-          {userId} · <a href="#" onClick={(e) => { e.preventDefault(); logout(); }}>вийти</a>
+          {session.username} · <a href="#" onClick={(e) => { e.preventDefault(); logout(); }}>вийти</a>
         </span>
       </header>
       <main>
-        {isTeacher ? <Teacher /> : tab === "learn" ? <Learn userId={userId} /> : <Profile userId={userId} />}
+        {isTeacher ? <Teacher /> : !course ? <p className="muted">Завантаження…</p> : tab === "learn" ? <Learn userId={session.username} course={course} /> : <Profile userId={session.username} course={course} />}
       </main>
     </div>
   );

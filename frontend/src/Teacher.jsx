@@ -72,11 +72,12 @@ export default function Teacher() {
         )}
         <table>
           <thead>
-            <tr><th>Тема</th><th>Спроб</th><th>Правильних</th><th>Середнє засвоєння</th></tr>
+            <tr><th>Курс</th><th>Тема</th><th>Спроб</th><th>Правильних</th><th>Середнє засвоєння</th></tr>
           </thead>
           <tbody>
             {topics.map((t) => (
               <tr key={t.topic_id} className={weakest && t.topic_id === weakest.topic_id ? "weak" : ""}>
+                <td>{t.course_title}</td>
                 <td>{t.title}</td>
                 <td>{t.attempts}</td>
                 <td>{pct(t.accuracy)}</td>
