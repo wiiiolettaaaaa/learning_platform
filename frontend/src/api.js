@@ -55,5 +55,6 @@ export const api = {
   check: (body) => request("/answers/check", { method: "POST", body: JSON.stringify(body) }),
   teacherStudents: () => request("/teacher/students"),
   teacherTopics: () => request("/teacher/topics"),
+  teacherStudent: (username) => request(`/teacher/students/${encodeURIComponent(username)}`),
   profile: (uid, course) => request(`/profile/${encodeURIComponent(uid)}?course=${encodeURIComponent(course)}`),
 };

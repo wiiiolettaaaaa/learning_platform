@@ -118,6 +118,49 @@ class ServiceTests(unittest.TestCase):
         self.assertIsNone(topics["recursion"]["accuracy"])
 
 
+class TeacherDetailTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.db = Database(Path(self.tmp.name) / "d.db")
+        self.db.init()
+        service.ensure_teacher(self.db, "pass123", now=NOW)
+        service.register(self.db, "ann", "secret1", now=NOW)
+        for qid in ("v1", "v2"):
+            service.check_answer(self.db, COURSES, "ann", "variables", qid,
+                                 COURSES["python"].questions["variables"][0 if qid == "v1" else 1]["answer"],
+                                 now=NOW - timedelta(days=9))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_detail_has_progress_per_course(self):
+        d = service.teacher_student_detail(self.db, COURSES, "ANN", now=NOW)
+        self.assertEqual(d["summary"]["user_id"], "ann")
+        self.assertEqual({c["id"] for c in d["courses"]}, set(COURSES))
+        py = next(c for c in d["courses"] if c["id"] == "python")
+        var = next(t for t in py["topics"] if t["id"] == "variables")
+        self.assertEqual(var["attempts"], 2)
+        self.assertEqual(var["accuracy"], 1.0)
+        self.assertGreater(var["mastery"], 0.8)
+        self.assertIsNone(next(t for t in py["topics"] if t["id"] == "recursion")["mastery"])
+        self.assertIn("explanation", py["recommendation"])
+
+    def test_detail_explains_risk_of_idle_student(self):
+        d = service.teacher_student_detail(self.db, COURSES, "ann", now=NOW)
+        self.assertGreater(d["summary"]["dropout_risk"], 0.5)
+        self.assertEqual(d["summary"]["factors"][0]["feature"], "days_inactive")
+
+    def test_detail_rejects_unknown_user_and_teacher(self):
+        for name in ("nobody", "teacher"):
+            with self.assertRaises(service.ServiceError) as c:
+                service.teacher_student_detail(self.db, COURSES, name, now=NOW)
+            self.assertEqual(c.exception.status, 404)
+
+    def test_students_list_contains_factors(self):
+        rows = service.teacher_students(self.db, now=NOW)
+        self.assertIn("factors", rows[0])
+
+
 class QuestionBankTests(unittest.TestCase):
     def test_every_topic_has_questions(self):
         for course in COURSES.values():

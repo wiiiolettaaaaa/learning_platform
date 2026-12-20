@@ -57,3 +57,47 @@ def risk_factors(stats: ActivityStats, avg_mastery: float, model=MODEL) -> list:
         return []
     pairs = zip(model["features"], _contributions(model, _values(stats, avg_mastery)))
     return sorted(((f, round(c, 3)) for f, c in pairs), key=lambda p: -p[1])
+
+
+# «Здоровий» студент, з яким порівнюємо: щодня на зв'язку, без серії помилок, активний, із пристойним засвоєнням
+HEALTHY = ActivityStats(days_inactive=0, fail_streak=0, attempts_last_week=8)
+HEALTHY_MASTERY = 0.8
+MIN_EFFECT = 0.03   # внески менші за цей поріг не показуємо
+LOW_RISK = 0.3      # нижче цього ризику причини не потрібні
+
+_LABELS = {
+    "days_inactive": "Дні без практики",
+    "fail_streak": "Серія помилок",
+    "attempts_last_week": "Спроб за тиждень",
+    "avg_mastery": "Середнє засвоєння",
+}
+
+
+def explain_risk(stats: ActivityStats, avg_mastery: float, model=MODEL, top: int = 3) -> list:
+    """Причини ризику: наскільки він знизився б, якби ознака була як у «здорового» студента.
+
+    Це контрфактичне пояснення: воно не залежить від складу навчальної вибірки й зрозуміле викладачеві
+    («якби студент займався щодня, ризик був би нижчим на 60 %»). Повертає не більше `top` причин
+    у порядку спадання впливу; якщо ризик низький (менше LOW_RISK), список порожній.
+    """
+    actual = risk(stats, avg_mastery, model)
+    if actual < LOW_RISK:
+        return []
+    variants = {
+        "days_inactive": (ActivityStats(HEALTHY.days_inactive, stats.fail_streak, stats.attempts_last_week), avg_mastery),
+        "fail_streak": (ActivityStats(stats.days_inactive, HEALTHY.fail_streak, stats.attempts_last_week), avg_mastery),
+        "attempts_last_week": (ActivityStats(stats.days_inactive, stats.fail_streak, HEALTHY.attempts_last_week), avg_mastery),
+        "avg_mastery": (stats, HEALTHY_MASTERY),
+    }
+    values = {
+        "days_inactive": str(stats.days_inactive),
+        "fail_streak": str(stats.fail_streak),
+        "attempts_last_week": str(stats.attempts_last_week),
+        "avg_mastery": f"{avg_mastery:.0%}",
+    }
+    factors = []
+    for feature, (alt_stats, alt_mastery) in variants.items():
+        delta = round(actual - risk(alt_stats, alt_mastery, model), 2)
+        if delta >= MIN_EFFECT:
+            factors.append({"feature": feature, "text": f"{_LABELS[feature]}: {values[feature]}", "effect": delta})
+    return sorted(factors, key=lambda f: -f["effect"])[:top]
