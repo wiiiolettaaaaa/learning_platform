@@ -2,7 +2,7 @@
 from datetime import datetime
 
 from .activity import build_stats
-from .risk_model import mean_mastery, risk
+from .risk_model import explain_risk, mean_mastery, risk
 
 
 def student_summary(uid: str, u: dict, now: datetime) -> dict:
@@ -16,6 +16,7 @@ def student_summary(uid: str, u: dict, now: datetime) -> dict:
         "attempts_last_week": stats.attempts_last_week,
         "days_inactive": stats.days_inactive,
         "dropout_risk": risk(stats, avg),
+        "factors": explain_risk(stats, avg),
     }
 
 

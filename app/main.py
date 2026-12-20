@@ -141,6 +141,11 @@ def teacher_students(user: dict = Depends(teacher_only)):
     return service.teacher_students(db)
 
 
+@app.get("/teacher/students/{username}")
+def teacher_student(username: str, user: dict = Depends(teacher_only)):
+    return _call(service.teacher_student_detail, db, COURSES, username)
+
+
 @app.get("/teacher/topics")
 def teacher_topics(course: Optional[str] = None, user: dict = Depends(teacher_only)):
     return _call(service.teacher_topics, db, COURSES, course)

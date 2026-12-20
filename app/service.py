@@ -126,6 +126,32 @@ def teacher_students(db: Database, now=None) -> list:
     return sorted(rows, key=lambda r: -r["dropout_risk"])
 
 
+def teacher_student_detail(db: Database, courses: dict, username: str, now=None) -> dict:
+    """Картка студента для викладача: підсумок, причини ризику, прогрес по темах і рекомендації."""
+    now = _now(now)
+    user = db.get_user(normalize_username(username))
+    if user is None or user["role"] != "student":
+        raise ServiceError(404, "Студента не знайдено")
+    name = user["username"]
+    state = db.user_state(name)
+    detail = {"summary": student_summary(name, state, now), "courses": []}
+    for course in courses.values():
+        topics = []
+        for t in course.graph.topics:
+            res = state["results"].get(t, {"correct": 0, "total": 0})
+            topics.append({
+                "id": t, "title": course.graph.title(t),
+                "mastery": round(state["mastery"][t], 3) if t in state["mastery"] else None,
+                "attempts": res["total"],
+                "accuracy": round(res["correct"] / res["total"], 3) if res["total"] else None,
+            })
+        detail["courses"].append({
+            "id": course.id, "title": course.title, "topics": topics,
+            "recommendation": recommendation(db, courses, name, course.id, now=now),
+        })
+    return detail
+
+
 def teacher_topics(db: Database, courses: dict, course_id=None) -> list:
     """Зведення за темами всіх курсів (або одного, якщо вказано)."""
     states = db.all_states()
