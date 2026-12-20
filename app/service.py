@@ -1,0 +1,137 @@
+"""Бізнес-логіка API без залежності від FastAPI (щоб її можна було тестувати окремо)."""
+import random
+import re
+from datetime import datetime, timezone
+
+from .activity import build_stats
+from .auth import hash_password, verify_password
+from .courses import course_of_topic
+from .db import Database, UserExists
+from .knowledge import update_mastery
+from .recommender import recommend
+from .risk_model import mean_mastery, risk
+from .teacher import student_summary, topic_summary
+
+USERNAME_RE = re.compile(r"^[\w.\-]{3,32}$")
+
+
+class ServiceError(Exception):
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def _now(now):
+    return now or datetime.now(timezone.utc)
+
+
+def normalize_username(username: str) -> str:
+    return (username or "").strip().lower()
+
+
+def register(db: Database, username: str, password: str, now=None) -> dict:
+    name = normalize_username(username)
+    if not USERNAME_RE.match(name):
+        raise ServiceError(400, "Ім’я: 3–32 символи (літери, цифри, _ . -)")
+    if not 6 <= len(password or "") <= 128:
+        raise ServiceError(400, "Пароль має містити від 6 до 128 символів")
+    try:
+        db.create_user(name, hash_password(password), "student", _now(now))
+    except UserExists:
+        raise ServiceError(409, "Користувач із таким ім’ям уже існує")
+    return {"username": name, "role": "student"}
+
+
+def login(db: Database, username: str, password: str) -> dict:
+    user = db.get_user(normalize_username(username))
+    if not user or not verify_password(password or "", user["password_hash"]):
+        raise ServiceError(401, "Неправильне ім’я або пароль")
+    return {"username": user["username"], "role": user["role"]}
+
+
+def ensure_teacher(db: Database, password: str, username: str = "teacher", now=None):
+    if db.get_user(username) is None:
+        db.create_user(username, hash_password(password), "teacher", _now(now))
+
+
+def get_course(courses: dict, course_id=None):
+    """Повертає курс за ідентифікатором (за замовчуванням — перший)."""
+    if course_id is None:
+        return next(iter(courses.values()))
+    if course_id not in courses:
+        raise ServiceError(404, "Невідомий курс")
+    return courses[course_id]
+
+
+def list_courses(courses: dict) -> list:
+    return [{"id": c.id, "title": c.title, "topics": len(c.graph.topics)} for c in courses.values()]
+
+
+def course_topics(courses: dict, course_id=None) -> list:
+    c = get_course(courses, course_id)
+    return [{"id": t, "title": c.graph.title(t), "prerequisites": list(c.graph.prerequisites(t))}
+            for t in c.graph.topics]
+
+
+def pick_question(courses: dict, topic_id: str, exclude=None, rng=random) -> dict:
+    course = course_of_topic(courses, topic_id)
+    if course is None:
+        raise ServiceError(404, "Невідома тема")
+    pool = course.questions.get(topic_id, [])
+    if not pool:
+        raise ServiceError(404, "Для теми ще немає питань")
+    q = rng.choice([x for x in pool if x["id"] != exclude] or pool)
+    return {"id": q["id"], "topic_id": topic_id, "text": q["text"], "options": q["options"]}
+
+
+def check_answer(db: Database, courses: dict, username: str, topic_id: str,
+                 question_id: str, choice: int, now=None) -> dict:
+    course = course_of_topic(courses, topic_id)
+    if course is None:
+        raise ServiceError(404, "Невідома тема")
+    q = next((x for x in course.questions.get(topic_id, []) if x["id"] == question_id), None)
+    if q is None:
+        raise ServiceError(404, "Невідоме питання")
+    correct = choice == q["answer"]
+    state = db.user_state(username)
+    new_p = update_mastery(state["mastery"].get(topic_id, 0.2), correct)
+    db.record_answer(username, topic_id, question_id, correct, new_p, _now(now))
+    return {"correct": correct, "correct_choice": q["answer"], "mastery": round(new_p, 3)}
+
+
+def profile(db: Database, courses: dict, username: str, course_id=None, now=None) -> dict:
+    """Профіль: засвоєння тем (за курсом, якщо вказано) і ризик відсіву за всією активністю."""
+    now = _now(now)
+    u = db.user_state(username)
+    stats = build_stats(u["attempts"], u["fails"], now)
+    topics = set(get_course(courses, course_id).graph.topics) if course_id else None
+    shown = {t: round(p, 3) for t, p in u["mastery"].items() if topics is None or t in topics}
+    return {"mastery": shown, "dropout_risk": risk(stats, mean_mastery(u["mastery"]))}
+
+
+def recommendation(db: Database, courses: dict, username: str, course_id=None, now=None) -> dict:
+    now = _now(now)
+    course = get_course(courses, course_id)
+    u = db.user_state(username)
+    mastery = {t: p for t, p in u["mastery"].items() if t in course.graph.topics}
+    days = {t: (now - d).total_seconds() / 86400 for t, d in u["last"].items() if t in mastery}
+    r = recommend(course.graph, mastery, days)
+    return r.__dict__ if r else {"message": "Курс завершено"}
+
+
+def teacher_students(db: Database, now=None) -> list:
+    now = _now(now)
+    rows = [student_summary(name, state, now) for name, state in db.all_states().items()]
+    return sorted(rows, key=lambda r: -r["dropout_risk"])
+
+
+def teacher_topics(db: Database, courses: dict, course_id=None) -> list:
+    """Зведення за темами всіх курсів (або одного, якщо вказано)."""
+    states = db.all_states()
+    rows = []
+    for course in ([get_course(courses, course_id)] if course_id else courses.values()):
+        for row in topic_summary(states, list(course.graph.topics)):
+            rows.append({**row, "title": course.graph.title(row["topic_id"]),
+                         "course_id": course.id, "course_title": course.title})
+    return rows

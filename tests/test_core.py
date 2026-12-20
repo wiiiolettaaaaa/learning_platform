@@ -1,11 +1,11 @@
 import unittest
 from pathlib import Path
 from app.knowledge import update_mastery
-from app.graph import KnowledgeGraph
+from app.courses import load_courses
 from app.recommender import recommend
 from app.activity import ActivityStats, dropout_risk
 
-G = KnowledgeGraph.from_json(Path(__file__).parent.parent / "data" / "sample_course.json")
+G = load_courses(Path(__file__).parent.parent / "data" / "courses")["python"].graph
 
 
 class CoreTests(unittest.TestCase):

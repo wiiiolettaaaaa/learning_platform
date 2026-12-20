@@ -10,14 +10,19 @@ from pathlib import Path
 
 from .activity import ActivityStats, dropout_risk
 
-MODEL_PATH = Path(__file__).parent.parent / "models" / "dropout_logreg.json"
+MODELS_DIR = Path(__file__).parent.parent / "models"
+REAL_MODEL = "dropout_logreg_real.json"    # навчена на реальних логах (ml.train --source db)
+BASE_MODEL = "dropout_logreg.json"         # навчена на синтетичних даних
 
 
-def load_model(path: Path = MODEL_PATH):
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
+def load_model(models_dir: Path = MODELS_DIR):
+    """Завантажує модель: спершу навчену на реальних логах, інакше синтетичну; None, якщо файлів немає."""
+    for name in (REAL_MODEL, BASE_MODEL):
+        try:
+            return json.loads((Path(models_dir) / name).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+    return None
 
 
 MODEL = load_model()

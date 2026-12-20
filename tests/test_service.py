@@ -1,0 +1,188 @@
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from app import service
+from app.db import Database
+from app.courses import load_courses
+
+BASE = Path(__file__).parent.parent
+COURSES = load_courses(BASE / "data" / "courses")
+GRAPH = COURSES["python"].graph
+QUESTIONS = COURSES["python"].questions
+NOW = datetime(2026, 11, 18, 12, 0, tzinfo=timezone.utc)
+
+
+def correct_choice(topic, qid):
+    return next(q["answer"] for q in QUESTIONS[topic] if q["id"] == qid)
+
+
+class ServiceTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.db = Database(Path(self.tmp.name) / "test.db")
+        self.db.init()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def answer(self, user, topic, qid, ok, now=NOW):
+        right = correct_choice(topic, qid)
+        choice = right if ok else (right + 1) % 4
+        return service.check_answer(self.db, COURSES, user, topic, qid, choice, now=now)
+
+    # --- реєстрація й вхід ---
+    def test_register_and_login(self):
+        service.register(self.db, "  Ann  ", "secret1", now=NOW)
+        self.assertEqual(service.login(self.db, "ann", "secret1"), {"username": "ann", "role": "student"})
+
+    def test_register_validation(self):
+        with self.assertRaises(service.ServiceError) as c:
+            service.register(self.db, "ab", "secret1")
+        self.assertEqual(c.exception.status, 400)
+        with self.assertRaises(service.ServiceError) as c:
+            service.register(self.db, "valid_name", "123")
+        self.assertEqual(c.exception.status, 400)
+
+    def test_duplicate_user(self):
+        service.register(self.db, "ann", "secret1", now=NOW)
+        with self.assertRaises(service.ServiceError) as c:
+            service.register(self.db, "ANN", "other-pass", now=NOW)
+        self.assertEqual(c.exception.status, 409)
+
+    def test_wrong_password(self):
+        service.register(self.db, "ann", "secret1", now=NOW)
+        with self.assertRaises(service.ServiceError) as c:
+            service.login(self.db, "ann", "nope")
+        self.assertEqual(c.exception.status, 401)
+
+    def test_teacher_seed_and_role(self):
+        service.ensure_teacher(self.db, "pass123", now=NOW)
+        service.ensure_teacher(self.db, "other", now=NOW)  # повторний виклик нічого не ламає
+        self.assertEqual(service.login(self.db, "teacher", "pass123")["role"], "teacher")
+
+    # --- навчання ---
+    def test_correct_answer_raises_mastery_and_persists(self):
+        service.register(self.db, "ann", "secret1", now=NOW)
+        r1 = self.answer("ann", "variables", "v1", True)
+        r2 = self.answer("ann", "variables", "v2", True)
+        self.assertTrue(r1["correct"])
+        self.assertGreater(r2["mastery"], r1["mastery"])
+        prof = service.profile(self.db, COURSES, "ann", now=NOW)
+        self.assertEqual(prof["mastery"]["variables"], r2["mastery"])
+        # дані переживають «перезапуск»: новий об'єкт Database над тим самим файлом
+        again = Database(self.db.path)
+        self.assertEqual(again.user_state("ann")["results"]["variables"], {"correct": 2, "total": 2})
+
+    def test_wrong_answers_build_fail_streak(self):
+        service.register(self.db, "ann", "secret1", now=NOW)
+        for _ in range(3):
+            self.answer("ann", "variables", "v1", False)
+        self.assertEqual(self.db.user_state("ann")["fails"], 3)
+        self.answer("ann", "variables", "v1", True)
+        self.assertEqual(self.db.user_state("ann")["fails"], 0)
+
+    def test_unknown_topic_and_question(self):
+        service.register(self.db, "ann", "secret1", now=NOW)
+        with self.assertRaises(service.ServiceError):
+            service.check_answer(self.db, COURSES, "ann", "nope", "v1", 0)
+        with self.assertRaises(service.ServiceError):
+            service.check_answer(self.db, COURSES, "ann", "variables", "zzz", 0)
+
+    def test_pick_question_hides_answer_and_respects_exclude(self):
+        q = service.pick_question(COURSES, "variables", exclude="v1")
+        self.assertNotIn("answer", q)
+        self.assertNotEqual(q["id"], "v1")
+
+    def test_recommendation_starts_with_root_topic(self):
+        service.register(self.db, "ann", "secret1", now=NOW)
+        self.assertEqual(service.recommendation(self.db, COURSES, "ann", "python", now=NOW)["topic_id"], "variables")
+
+    # --- кабінет викладача ---
+    def test_teacher_views(self):
+        service.ensure_teacher(self.db, "pass123", now=NOW)
+        service.register(self.db, "active", "secret1", now=NOW)
+        service.register(self.db, "idle", "secret1", now=NOW)
+        for qid in ("v1", "v2", "v1", "v2", "v1"):
+            self.answer("active", "variables", qid, True, now=NOW - timedelta(hours=1))
+        self.answer("idle", "variables", "v1", False, now=NOW - timedelta(days=9))
+
+        students = service.teacher_students(self.db, now=NOW)
+        self.assertEqual([s["user_id"] for s in students], ["idle", "active"])  # ризикованіший першим
+        self.assertNotIn("teacher", [s["user_id"] for s in students])
+
+        topics = {t["topic_id"]: t for t in service.teacher_topics(self.db, COURSES, "python")}
+        self.assertEqual(topics["variables"]["attempts"], 6)
+        self.assertEqual(topics["variables"]["accuracy"], round(5 / 6, 3))
+        self.assertIsNone(topics["recursion"]["accuracy"])
+
+
+class QuestionBankTests(unittest.TestCase):
+    def test_every_topic_has_questions(self):
+        for course in COURSES.values():
+            for topic in course.graph.topics:
+                self.assertGreaterEqual(len(course.questions[topic]), 5, topic)
+
+    def test_question_integrity(self):
+        for course in COURSES.values():
+            self.assertEqual(set(course.questions), set(course.graph.topics))
+            for topic, qs in course.questions.items():
+                ids = [q["id"] for q in qs]
+                self.assertEqual(len(ids), len(set(ids)))
+                for q in qs:
+                    self.assertEqual(len(q["options"]), len(set(q["options"])))
+                    self.assertIn(q["answer"], range(len(q["options"])))
+
+
+class MultiCourseTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.db = Database(Path(self.tmp.name) / "m.db")
+        self.db.init()
+        service.register(self.db, "ann", "secret1", now=NOW)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_courses_listed(self):
+        ids = [c["id"] for c in service.list_courses(COURSES)]
+        self.assertIn("python", ids)
+        self.assertIn("sql", ids)
+
+    def test_unknown_course(self):
+        with self.assertRaises(service.ServiceError) as c:
+            service.course_topics(COURSES, "nope")
+        self.assertEqual(c.exception.status, 404)
+
+    def test_topic_ids_unique_across_courses(self):
+        seen = [t for c in COURSES.values() for t in c.graph.topics]
+        self.assertEqual(len(seen), len(set(seen)))
+
+    def test_recommendation_is_scoped_to_course(self):
+        self.assertEqual(service.recommendation(self.db, COURSES, "ann", "python", now=NOW)["topic_id"], "variables")
+        self.assertEqual(service.recommendation(self.db, COURSES, "ann", "sql", now=NOW)["topic_id"], "sql_select")
+
+    def test_progress_in_one_course_does_not_leak_into_other(self):
+        q = COURSES["sql"].questions["sql_select"][0]
+        for _ in range(3):
+            service.check_answer(self.db, COURSES, "ann", "sql_select", q["id"], q["answer"], now=NOW)
+        py = service.profile(self.db, COURSES, "ann", "python", now=NOW)
+        sq = service.profile(self.db, COURSES, "ann", "sql", now=NOW)
+        self.assertEqual(py["mastery"], {})
+        self.assertIn("sql_select", sq["mastery"])
+        # у курсі SQL після засвоєння SELECT відкриваються WHERE та ORDER BY
+        nxt = service.recommendation(self.db, COURSES, "ann", "sql", now=NOW)["topic_id"]
+        self.assertIn(nxt, ("sql_where", "sql_order"))
+
+    def test_question_lookup_across_courses(self):
+        self.assertTrue(service.pick_question(COURSES, "sql_join")["options"])
+
+    def test_teacher_topics_cover_all_courses(self):
+        rows = service.teacher_topics(self.db, COURSES)
+        self.assertEqual({r["course_id"] for r in rows}, set(COURSES))
+        self.assertEqual(len(service.teacher_topics(self.db, COURSES, "sql")), 5)
+
+
+if __name__ == "__main__":
+    unittest.main()

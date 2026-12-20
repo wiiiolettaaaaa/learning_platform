@@ -12,19 +12,24 @@ HORIZON = 14       # мітка: чи не буде жодної спроби в
 FEATURES = ["days_inactive", "fail_streak", "attempts_last_week", "avg_mastery"]
 
 
-def simulate_student(rng: random.Random):
-    """Повертає по днях: кількість спроб, серію помилок і середнє засвоєння."""
+def simulate_student(rng: random.Random, with_outcomes: bool = False):
+    """Повертає по днях: кількість спроб, серію помилок і середнє засвоєння.
+
+    З with_outcomes=True додатково повертає для кожного дня список результатів окремих відповідей."""
     engagement = rng.uniform(0.3, 1.0)   # залученість (прихована змінна)
     skill = rng.uniform(0.25, 0.85)      # базова ймовірність правильної відповіді
     mastery, streak = 0.2, 0
-    attempts, streaks, masteries = [], [], []
+    attempts, streaks, masteries, outcomes = [], [], [], []
     for _ in range(DAYS):
         n = 0
+        day_outcomes = []
         if rng.random() < min(0.95, engagement):
             n = max(1, round(rng.gauss(4 * engagement + 1, 1.5)))
             for _ in range(n):
                 p_ok = min(0.97, max(0.05, skill + 0.4 * (mastery - 0.2)))
-                if rng.random() < p_ok:
+                ok = rng.random() < p_ok
+                day_outcomes.append(ok)
+                if ok:
                     mastery += 0.08 * (1 - mastery)
                     streak = 0
                     engagement = min(1.0, engagement + 0.01)
@@ -41,8 +46,11 @@ def simulate_student(rng: random.Random):
         if engagement < 0.08:
             engagement = 0.0
         attempts.append(n)
+        outcomes.append(day_outcomes)
         streaks.append(streak)
         masteries.append(mastery)
+    if with_outcomes:
+        return attempts, streaks, masteries, outcomes
     return attempts, streaks, masteries
 
 

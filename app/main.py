@@ -1,135 +1,146 @@
-"""REST API (FastAPI). Зберігання поки в пам'яті; далі PostgreSQL."""
-import json
-import random
-from datetime import datetime, timezone
+"""REST API (FastAPI): вхід (JWT), навчання, профіль, кабінет викладача."""
+import os
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 
-from .graph import KnowledgeGraph
-from .knowledge import update_mastery
-from .recommender import recommend
-from .activity import build_stats
-from .risk_model import mean_mastery, risk
-from .teacher import student_summary, topic_summary
+from . import service
+from .auth import AuthError, create_token, decode_token, get_secret
+from .db import Database
+from .courses import load_courses
 
 BASE = Path(__file__).parent.parent
-graph = KnowledgeGraph.from_json(BASE / "data" / "sample_course.json")
-QUESTIONS: dict = json.loads((BASE / "data" / "questions.json").read_text(encoding="utf-8"))
+TOKEN_TTL = 12 * 3600  # 12 годин
+
+COURSES = load_courses(BASE / "data" / "courses")
+
+db = Database(os.environ.get("DATABASE_PATH", BASE / "data" / "app.db"))
+db.init()
+SECRET = get_secret(BASE / "data" / ".secret_key")
+# Обліковий запис викладача створюється при першому запуску (пароль можна задати змінною TEACHER_PASSWORD)
+service.ensure_teacher(db, os.environ.get("TEACHER_PASSWORD", "teacher123"))
 
 app = FastAPI(title="Платформа персоналізованого навчання")
-
-# Дозволяємо запити з фронтенду (Vite dev-сервер)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# user_id -> {"mastery": {topic: p}, "last": {topic: datetime}, "fails": int, "attempts": [datetime],
-#                "results": {topic: {"correct": n, "total": n}}}
-DB: dict = {}
+bearer = HTTPBearer(auto_error=False)
 
 
-class Answer(BaseModel):
-    user_id: str
-    topic_id: str
-    correct: bool
+class Credentials(BaseModel):
+    username: str
+    password: str
 
 
 class AnswerCheck(BaseModel):
-    user_id: str
     topic_id: str
     question_id: str
     choice: int
+    user_id: Optional[str] = None  # ігнорується: користувач береться з токена
 
 
-def _user(uid):
-    return DB.setdefault(uid, {"mastery": {}, "last": {}, "fails": 0, "attempts": [], "results": {}})
+def _call(fn, *args, **kwargs):
+    try:
+        return fn(*args, **kwargs)
+    except service.ServiceError as exc:
+        raise HTTPException(exc.status, exc.message)
 
 
-def _apply(uid: str, topic_id: str, correct: bool) -> float:
-    """Оновлює оцінку знань користувача після відповіді."""
-    if topic_id not in graph.topics:
-        raise HTTPException(404, "Невідома тема")
-    u = _user(uid)
-    u["mastery"][topic_id] = update_mastery(u["mastery"].get(topic_id, 0.2), correct)
-    now = datetime.now(timezone.utc)
-    u["last"][topic_id] = now
-    u["attempts"].append(now)
-    r = u["results"].setdefault(topic_id, {"correct": 0, "total": 0})
-    r["total"] += 1
-    r["correct"] += int(correct)
-    u["fails"] = 0 if correct else u["fails"] + 1
-    return round(u["mastery"][topic_id], 3)
+def _token_response(user: dict) -> dict:
+    return {
+        "access_token": create_token(user["username"], user["role"], SECRET, TOKEN_TTL),
+        "token_type": "bearer",
+        "username": user["username"],
+        "role": user["role"],
+    }
+
+
+def current_user(creds: Optional[HTTPAuthorizationCredentials] = Depends(bearer)) -> dict:
+    if creds is None:
+        raise HTTPException(401, "Потрібна авторизація")
+    try:
+        payload = decode_token(creds.credentials, SECRET)
+    except AuthError as exc:
+        raise HTTPException(401, str(exc))
+    user = db.get_user(payload["sub"])
+    if user is None:
+        raise HTTPException(401, "Користувача не знайдено")
+    return {"username": user["username"], "role": user["role"]}
+
+
+def teacher_only(user: dict = Depends(current_user)) -> dict:
+    if user["role"] != "teacher":
+        raise HTTPException(403, "Доступ лише для викладача")
+    return user
+
+
+def _own_or_teacher(user: dict, user_id: str):
+    if user["role"] != "teacher" and user["username"] != service.normalize_username(user_id):
+        raise HTTPException(403, "Немає доступу до чужих даних")
+
+
+# --- вхід ---
+@app.post("/auth/register")
+def register(c: Credentials):
+    return _token_response(_call(service.register, db, c.username, c.password))
+
+
+@app.post("/auth/login")
+def login(c: Credentials):
+    return _token_response(_call(service.login, db, c.username, c.password))
+
+
+@app.get("/auth/me")
+def me(user: dict = Depends(current_user)):
+    return user
+
+
+# --- навчання ---
+@app.get("/courses")
+def courses(user: dict = Depends(current_user)):
+    return service.list_courses(COURSES)
 
 
 @app.get("/topics")
-def topics():
-    return [{"id": t, "title": graph.title(t), "prerequisites": list(graph.prerequisites(t))}
-            for t in graph.topics]
+def topics(course: Optional[str] = None, user: dict = Depends(current_user)):
+    return _call(service.course_topics, COURSES, course)
 
 
 @app.get("/topics/{topic_id}/question")
-def question(topic_id: str, exclude: Optional[str] = None):
-    """Випадкове питання теми (без правильної відповіді)."""
-    if topic_id not in graph.topics:
-        raise HTTPException(404, "Невідома тема")
-    pool = QUESTIONS.get(topic_id, [])
-    if not pool:
-        raise HTTPException(404, "Для теми ще немає питань")
-    options = [q for q in pool if q["id"] != exclude] or pool
-    q = random.choice(options)
-    return {"id": q["id"], "topic_id": topic_id, "text": q["text"], "options": q["options"]}
+def question(topic_id: str, exclude: Optional[str] = None, user: dict = Depends(current_user)):
+    return _call(service.pick_question, COURSES, topic_id, exclude)
 
 
 @app.post("/answers/check")
-def check_answer(a: AnswerCheck):
-    """Перевіряє відповідь на питання і оновлює модель знань."""
-    q = next((x for x in QUESTIONS.get(a.topic_id, []) if x["id"] == a.question_id), None)
-    if q is None:
-        raise HTTPException(404, "Невідоме питання")
-    correct = a.choice == q["answer"]
-    mastery = _apply(a.user_id, a.topic_id, correct)
-    return {"correct": correct, "correct_choice": q["answer"], "mastery": mastery}
-
-
-@app.post("/answers")
-def submit_answer(a: Answer):
-    return {"topic_id": a.topic_id, "mastery": _apply(a.user_id, a.topic_id, a.correct)}
+def check_answer(a: AnswerCheck, user: dict = Depends(current_user)):
+    return _call(service.check_answer, db, COURSES, user["username"], a.topic_id, a.question_id, a.choice)
 
 
 @app.get("/profile/{user_id}")
-def profile(user_id: str):
-    u = _user(user_id)
-    return {"mastery": {t: round(p, 3) for t, p in u["mastery"].items()},
-            "dropout_risk": risk(build_stats(u["attempts"], u["fails"], datetime.now(timezone.utc)),
-                                 mean_mastery(u["mastery"]))}
+def profile(user_id: str, course: Optional[str] = None, user: dict = Depends(current_user)):
+    _own_or_teacher(user, user_id)
+    return _call(service.profile, db, COURSES, service.normalize_username(user_id), course)
 
 
 @app.get("/recommendation/{user_id}")
-def recommendation(user_id: str):
-    u = _user(user_id)
-    now = datetime.now(timezone.utc)
-    days = {t: (now - d).total_seconds() / 86400 for t, d in u["last"].items()}
-    r = recommend(graph, u["mastery"], days)
-    return r.__dict__ if r else {"message": "Курс завершено"}
+def recommendation(user_id: str, course: Optional[str] = None, user: dict = Depends(current_user)):
+    _own_or_teacher(user, user_id)
+    return _call(service.recommendation, db, COURSES, service.normalize_username(user_id), course)
 
 
+# --- кабінет викладача ---
 @app.get("/teacher/students")
-def teacher_students():
-    """Усі студенти: засвоєння, активність, ризик відсіву (найризикованіші першими)."""
-    now = datetime.now(timezone.utc)
-    rows = [student_summary(uid, u, now) for uid, u in DB.items()]
-    return sorted(rows, key=lambda r: -r["dropout_risk"])
+def teacher_students(user: dict = Depends(teacher_only)):
+    return service.teacher_students(db)
 
 
 @app.get("/teacher/topics")
-def teacher_topics():
-    """Зведення за темами: кількість спроб, частка правильних, середнє засвоєння."""
-    return [{**row, "title": graph.title(row["topic_id"])}
-            for row in topic_summary(DB, list(graph.topics))]
+def teacher_topics(course: Optional[str] = None, user: dict = Depends(teacher_only)):
+    return _call(service.teacher_topics, db, COURSES, course)

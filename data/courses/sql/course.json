@@ -1,0 +1,34 @@
+{
+  "title": "Основи SQL",
+  "topics": {
+    "sql_select": {
+      "title": "Вибірка даних (SELECT)",
+      "prerequisites": []
+    },
+    "sql_where": {
+      "title": "Фільтрація (WHERE)",
+      "prerequisites": [
+        "sql_select"
+      ]
+    },
+    "sql_order": {
+      "title": "Сортування та обмеження",
+      "prerequisites": [
+        "sql_select"
+      ]
+    },
+    "sql_aggregate": {
+      "title": "Агрегатні функції та GROUP BY",
+      "prerequisites": [
+        "sql_where",
+        "sql_order"
+      ]
+    },
+    "sql_join": {
+      "title": "З’єднання таблиць (JOIN)",
+      "prerequisites": [
+        "sql_where"
+      ]
+    }
+  }
+}

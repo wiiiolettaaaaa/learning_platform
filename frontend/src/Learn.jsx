@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api.js";
 
-export default function Learn({ userId }) {
+export default function Learn({ userId, course }) {
   const [topics, setTopics] = useState({});
   const [rec, setRec] = useState(null);
   const [question, setQuestion] = useState(null);
@@ -14,9 +14,9 @@ export default function Learn({ userId }) {
     setError("");
     setResult(null);
     try {
-      const list = await api.topics();
+      const list = await api.topics(course);
       setTopics(Object.fromEntries(list.map((t) => [t.id, t.title])));
-      const r = await api.recommendation(userId);
+      const r = await api.recommendation(userId, course);
       setRec(r);
       if (r.topic_id) setQuestion(await api.question(r.topic_id, excludeQuestion));
       else setQuestion(null);
@@ -25,7 +25,7 @@ export default function Learn({ userId }) {
     } finally {
       setLoading(false);
     }
-  }, [userId]);
+  }, [userId, course]);
 
   useEffect(() => { loadNext(); }, [loadNext]);
 

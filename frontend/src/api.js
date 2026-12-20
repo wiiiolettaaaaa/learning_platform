@@ -1,21 +1,59 @@
 const BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const KEY = "session";
 
-async function request(path, options) {
-  const res = await fetch(BASE + path, {
-    headers: { "Content-Type": "application/json" },
-    ...options,
-  });
-  if (!res.ok) throw new Error(`Помилка сервера (${res.status})`);
+export const getSession = () => {
+  try {
+    return JSON.parse(localStorage.getItem(KEY));
+  } catch {
+    return null;
+  }
+};
+export const setSession = (s) => localStorage.setItem(KEY, JSON.stringify(s));
+export const clearSession = () => localStorage.removeItem(KEY);
+
+async function request(path, options = {}, auth = true) {
+  const headers = { "Content-Type": "application/json" };
+  const session = getSession();
+  if (auth && session?.token) headers.Authorization = `Bearer ${session.token}`;
+
+  let res;
+  try {
+    res = await fetch(BASE + path, { ...options, headers });
+  } catch {
+    throw new Error("Не вдалося з’єднатися з сервером");
+  }
+
+  if (res.status === 401 && auth) {
+    clearSession();
+    window.location.reload();
+    throw new Error("Сесія завершилась, увійдіть знову");
+  }
+  if (!res.ok) {
+    let message = `Помилка сервера (${res.status})`;
+    try {
+      const body = await res.json();
+      if (typeof body.detail === "string") message = body.detail;
+    } catch {
+      /* залишаємо стандартне повідомлення */
+    }
+    throw new Error(message);
+  }
   return res.json();
 }
 
+const credentials = (username, password) => ({ method: "POST", body: JSON.stringify({ username, password }) });
+
 export const api = {
-  topics: () => request("/topics"),
-  recommendation: (uid) => request(`/recommendation/${encodeURIComponent(uid)}`),
+  login: (username, password) => request("/auth/login", credentials(username, password), false),
+  register: (username, password) => request("/auth/register", credentials(username, password), false),
+  courses: () => request("/courses"),
+  topics: (course) => request(`/topics?course=${encodeURIComponent(course)}`),
+  recommendation: (uid, course) =>
+    request(`/recommendation/${encodeURIComponent(uid)}?course=${encodeURIComponent(course)}`),
   question: (topicId, exclude) =>
     request(`/topics/${topicId}/question${exclude ? `?exclude=${exclude}` : ""}`),
   check: (body) => request("/answers/check", { method: "POST", body: JSON.stringify(body) }),
   teacherStudents: () => request("/teacher/students"),
   teacherTopics: () => request("/teacher/topics"),
-  profile: (uid) => request(`/profile/${encodeURIComponent(uid)}`),
+  profile: (uid, course) => request(`/profile/${encodeURIComponent(uid)}?course=${encodeURIComponent(course)}`),
 };
