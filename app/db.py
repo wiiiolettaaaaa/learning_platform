@@ -119,6 +119,15 @@ class Database:
                     (int(correct), username),
                 )
 
+    def attempts_of(self, username: str) -> list:
+        """Історія відповідей одного студента в хронологічному порядку."""
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT topic_id, correct, created_at FROM attempts WHERE username = ? ORDER BY id", (username,)
+            ).fetchall()
+        return [{"topic_id": r["topic_id"], "correct": bool(r["correct"]),
+                 "created_at": datetime.fromisoformat(r["created_at"])} for r in rows]
+
     def all_attempts(self) -> list:
         """Уся історія відповідей студентів (для збору навчальної вибірки): список словників."""
         with self._conn() as conn:

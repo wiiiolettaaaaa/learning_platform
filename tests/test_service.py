@@ -161,6 +161,105 @@ class TeacherDetailTests(unittest.TestCase):
         self.assertIn("factors", rows[0])
 
 
+class SecurityTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.db = Database(Path(self.tmp.name) / "s.db")
+        self.db.init()
+        service.register(self.db, "ann", "secret1", now=NOW)
+        self.t = [0.0]
+        self.limiter = service.LoginLimiter(max_failures=3, window_seconds=60, clock=lambda: self.t[0])
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def bad_login(self):
+        with self.assertRaises(service.ServiceError) as c:
+            service.login_limited(self.db, self.limiter, "ann", "wrong-pass")
+        return c.exception.status
+
+    def test_blocks_after_repeated_failures(self):
+        self.assertEqual([self.bad_login() for _ in range(3)], [401, 401, 401])
+        self.assertEqual(self.bad_login(), 429)
+
+    def test_correct_password_is_also_blocked_while_locked(self):
+        for _ in range(3):
+            self.bad_login()
+        with self.assertRaises(service.ServiceError) as c:
+            service.login_limited(self.db, self.limiter, "ann", "secret1")
+        self.assertEqual(c.exception.status, 429)
+
+    def test_lock_expires(self):
+        for _ in range(3):
+            self.bad_login()
+        self.t[0] = 61
+        self.assertEqual(service.login_limited(self.db, self.limiter, "ann", "secret1")["username"], "ann")
+
+    def test_success_resets_counter(self):
+        self.bad_login(); self.bad_login()
+        service.login_limited(self.db, self.limiter, "ann", "secret1")
+        self.assertEqual([self.bad_login() for _ in range(3)], [401, 401, 401])
+
+    def test_limit_is_per_user(self):
+        service.register(self.db, "bob", "secret1", now=NOW)
+        for _ in range(3):
+            self.bad_login()
+        self.assertEqual(service.login_limited(self.db, self.limiter, "bob", "secret1")["username"], "bob")
+
+    def test_answer_choice_is_validated(self):
+        for bad in (-1, 4, 99, "1", None):
+            with self.assertRaises(service.ServiceError) as c:
+                service.check_answer(self.db, COURSES, "ann", "variables", "v1", bad, now=NOW)
+            self.assertEqual(c.exception.status, 400)
+        self.assertEqual(self.db.user_state("ann")["attempts"], [])   # некоректні відповіді не зберігаються
+
+
+class ProgressHistoryTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.db = Database(Path(self.tmp.name) / "p.db")
+        self.db.init()
+        service.register(self.db, "ann", "secret1", now=NOW)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def answer(self, topic, qid, ok, day):
+        q = next(x for c in COURSES.values() for x in c.questions.get(topic, []) if x["id"] == qid)
+        service.check_answer(self.db, COURSES, "ann", topic, qid, q["answer"] if ok else (q["answer"] + 1) % 4,
+                             now=NOW - timedelta(days=day))
+
+    def test_empty_history(self):
+        self.assertEqual(service.progress_history(self.db, COURSES, "ann", "python"), {"days": [], "topics": [], "series": {}})
+
+    def test_series_fills_gaps_and_tracks_mastery(self):
+        self.answer("variables", "v1", True, 4)
+        self.answer("variables", "v2", True, 4)
+        self.answer("variables", "v3", False, 1)       # перерва у 2 дні між заняттями
+        h = service.progress_history(self.db, COURSES, "ann", "python")
+        self.assertEqual(len(h["days"]), 4)
+        s = h["series"]["variables"]
+        self.assertGreater(s[0], 0.8)                  # після двох правильних відповідей
+        self.assertEqual(s[0], s[1])                   # у дні без занять значення переноситься
+        self.assertLess(s[3], s[2])                    # помилка знижує оцінку
+        self.assertEqual([t["id"] for t in h["topics"]], ["variables"])
+
+    def test_history_is_scoped_to_course(self):
+        self.answer("variables", "v1", True, 1)
+        self.answer("sql_select", "sel1", True, 1)
+        py = service.progress_history(self.db, COURSES, "ann", "python")
+        sq = service.progress_history(self.db, COURSES, "ann", "sql")
+        self.assertEqual(list(py["series"]), ["variables"])
+        self.assertEqual(list(sq["series"]), ["sql_select"])
+
+    def test_days_before_first_attempt_of_a_topic_are_none(self):
+        self.answer("variables", "v1", True, 3)
+        self.answer("conditions", "c1", True, 1)
+        h = service.progress_history(self.db, COURSES, "ann", "python")
+        self.assertIsNone(h["series"]["conditions"][0])
+        self.assertIsNotNone(h["series"]["conditions"][-1])
+
+
 class QuestionBankTests(unittest.TestCase):
     def test_every_topic_has_questions(self):
         for course in COURSES.values():

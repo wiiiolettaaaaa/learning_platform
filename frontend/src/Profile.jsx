@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api.js";
+import ProgressChart from "./ProgressChart.jsx";
 
 export default function Profile({ userId, course }) {
   const [topics, setTopics] = useState([]);
@@ -33,6 +34,8 @@ export default function Profile({ userId, course }) {
           </div>
         );
       })}
+      <h3>Динаміка засвоєння</h3>
+      <ProgressChart userId={userId} course={course} />
       <h3>Ризик відсіву</h3>
       <p>
         <strong>{riskLabel}</strong> <span className="muted">({risk})</span>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api.js";
+import ProgressChart from "./ProgressChart.jsx";
 
 const riskInfo = (r) =>
   r < 0.3 ? { label: "низький", cls: "low" } : r < 0.6 ? { label: "середній", cls: "mid" } : { label: "високий", cls: "high" };
@@ -55,6 +56,7 @@ function StudentCard({ username, onClose }) {
               <p className="muted">
                 Рекомендація системи: {c.recommendation.explanation || c.recommendation.message}
               </p>
+              <ProgressChart userId={username} course={c.id} />
               {c.topics.map((t) => (
                 <div key={t.id} className="topic">
                   <div className="row between">

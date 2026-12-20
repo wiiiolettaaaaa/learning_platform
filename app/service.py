@@ -1,7 +1,8 @@
 """Бізнес-логіка API без залежності від FastAPI (щоб її можна було тестувати окремо)."""
 import random
 import re
-from datetime import datetime, timezone
+import time
+from datetime import datetime, timedelta, timezone
 
 from .activity import build_stats
 from .auth import hash_password, verify_password
@@ -50,6 +51,44 @@ def login(db: Database, username: str, password: str) -> dict:
     return {"username": user["username"], "role": user["role"]}
 
 
+class LoginLimiter:
+    """Обмежує підбір пароля: після кількох невдалих входів поспіль акаунт тимчасово блокується."""
+
+    def __init__(self, max_failures: int = 5, window_seconds: int = 300, clock=time.monotonic):
+        self.max_failures, self.window, self.clock = max_failures, window_seconds, clock
+        self._failures = {}
+
+    def _recent(self, key):
+        now = self.clock()
+        self._failures[key] = [t for t in self._failures.get(key, []) if now - t < self.window]
+        return self._failures[key]
+
+    def check(self, key: str):
+        recent = self._recent(key)
+        if len(recent) >= self.max_failures:
+            wait = int(self.window - (self.clock() - recent[0])) + 1
+            raise ServiceError(429, f"Забагато невдалих спроб входу. Спробуйте через {wait} с")
+
+    def failure(self, key: str):
+        self._recent(key).append(self.clock())
+
+    def success(self, key: str):
+        self._failures.pop(key, None)
+
+
+def login_limited(db: Database, limiter: LoginLimiter, username: str, password: str) -> dict:
+    key = normalize_username(username)
+    limiter.check(key)
+    try:
+        user = login(db, username, password)
+    except ServiceError as exc:
+        if exc.status == 401:
+            limiter.failure(key)
+        raise
+    limiter.success(key)
+    return user
+
+
 def ensure_teacher(db: Database, password: str, username: str = "teacher", now=None):
     if db.get_user(username) is None:
         db.create_user(username, hash_password(password), "teacher", _now(now))
@@ -93,6 +132,8 @@ def check_answer(db: Database, courses: dict, username: str, topic_id: str,
     q = next((x for x in course.questions.get(topic_id, []) if x["id"] == question_id), None)
     if q is None:
         raise ServiceError(404, "Невідоме питання")
+    if not isinstance(choice, int) or not 0 <= choice < len(q["options"]):
+        raise ServiceError(400, "Некоректний варіант відповіді")
     correct = choice == q["answer"]
     state = db.user_state(username)
     new_p = update_mastery(state["mastery"].get(topic_id, 0.2), correct)
@@ -108,6 +149,32 @@ def profile(db: Database, courses: dict, username: str, course_id=None, now=None
     topics = set(get_course(courses, course_id).graph.topics) if course_id else None
     shown = {t: round(p, 3) for t, p in u["mastery"].items() if topics is None or t in topics}
     return {"mastery": shown, "dropout_risk": risk(stats, mean_mastery(u["mastery"]))}
+
+
+def progress_history(db: Database, courses: dict, username: str, course_id=None) -> dict:
+    """Динаміка засвоєння тем курсу по днях: повторне відтворення BKT за історією відповідей."""
+    course = get_course(courses, course_id)
+    topics = course.graph.topics
+    mastery, daily = {}, {}
+    for a in db.attempts_of(username):
+        if a["topic_id"] not in topics:
+            continue
+        mastery[a["topic_id"]] = update_mastery(mastery.get(a["topic_id"], 0.2), a["correct"])
+        day = a["created_at"].astimezone(timezone.utc).date()
+        daily.setdefault(day, {}).update({a["topic_id"]: mastery[a["topic_id"]]})
+    if not daily:
+        return {"days": [], "topics": [], "series": {}}
+    first, last = min(daily), max(daily)
+    days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
+    started = [t for t in topics if any(t in d for d in daily.values())]
+    series, current = {t: [] for t in started}, {}
+    for day in days:
+        current.update(daily.get(day, {}))
+        for t in started:
+            series[t].append(round(current[t], 3) if t in current else None)
+    return {"days": [d.isoformat() for d in days],
+            "topics": [{"id": t, "title": course.graph.title(t)} for t in started],
+            "series": series}
 
 
 def recommendation(db: Database, courses: dict, username: str, course_id=None, now=None) -> dict:

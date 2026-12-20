@@ -32,6 +32,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 bearer = HTTPBearer(auto_error=False)
+limiter = service.LoginLimiter()
 
 
 class Credentials(BaseModel):
@@ -94,7 +95,7 @@ def register(c: Credentials):
 
 @app.post("/auth/login")
 def login(c: Credentials):
-    return _token_response(_call(service.login, db, c.username, c.password))
+    return _token_response(_call(service.login_limited, db, limiter, c.username, c.password))
 
 
 @app.get("/auth/me")
@@ -127,6 +128,12 @@ def check_answer(a: AnswerCheck, user: dict = Depends(current_user)):
 def profile(user_id: str, course: Optional[str] = None, user: dict = Depends(current_user)):
     _own_or_teacher(user, user_id)
     return _call(service.profile, db, COURSES, service.normalize_username(user_id), course)
+
+
+@app.get("/profile/{user_id}/history")
+def profile_history(user_id: str, course: Optional[str] = None, user: dict = Depends(current_user)):
+    _own_or_teacher(user, user_id)
+    return _call(service.progress_history, db, COURSES, service.normalize_username(user_id), course)
 
 
 @app.get("/recommendation/{user_id}")

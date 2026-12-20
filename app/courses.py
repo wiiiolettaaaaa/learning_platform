@@ -17,7 +17,15 @@ class Course:
 def load_course(directory: Path) -> Course:
     meta = json.loads((directory / "course.json").read_text(encoding="utf-8"))
     questions = json.loads((directory / "questions.json").read_text(encoding="utf-8"))
-    return Course(directory.name, meta["title"], KnowledgeGraph(meta["topics"]), questions)
+    graph = KnowledgeGraph(meta["topics"])
+    try:
+        graph.validate()
+    except ValueError as exc:
+        raise ValueError(f"Курс «{directory.name}»: {exc}") from exc
+    missing = [t for t in graph.topics if not questions.get(t)]
+    if missing:
+        raise ValueError(f"Курс «{directory.name}»: немає питань для тем {', '.join(missing)}")
+    return Course(directory.name, meta["title"], graph, questions)
 
 
 def load_courses(base: Path) -> dict:
