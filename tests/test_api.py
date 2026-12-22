@@ -96,6 +96,17 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.c.get("/teacher/students/api_user8", headers=t).status_code, 200)
         self.assertEqual(self.c.get("/teacher/topics", headers=t).status_code, 200)
 
+    def test_heatmap_for_teacher_only(self):
+        h = self.signup("api_user16")
+        self.c.post("/answers/check", headers=h, json={"topic_id": "variables", "question_id": "v1", "choice": 0})
+        self.assertEqual(self.c.get("/teacher/heatmap?course=python", headers=h).status_code, 403)
+        data = self.c.get("/teacher/heatmap?course=python", headers=self.teacher()).json()
+        self.assertEqual([t["id"] for t in data["topics"]][:2], ["variables", "conditions"])
+        row = next(s for s in data["students"] if s["user_id"] == "api_user16")
+        self.assertIsNotNone(row["cells"]["variables"])
+        self.assertIsNone(row["cells"]["recursion"])
+        self.assertEqual(self.c.get("/teacher/heatmap?course=nope", headers=self.teacher()).status_code, 404)
+
     # --- навчання ---
     def test_question_hides_answer_and_explanation(self):
         h = self.signup("api_user9")

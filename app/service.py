@@ -252,3 +252,19 @@ def teacher_topics(db: Database, courses: dict, course_id=None) -> list:
             rows.append({**row, "title": course.graph.title(row["topic_id"]),
                          "course_id": course.id, "course_title": course.title})
     return rows
+
+
+def teacher_heatmap(db: Database, courses: dict, course_id=None) -> dict:
+    """Матриця «студент × тема»: засвоєння (або None, якщо тему ще не починали). Студенти — від найризикованіших."""
+    course = get_course(courses, course_id)
+    states = db.all_states()
+    topics = [{"id": t, "title": course.graph.title(t)} for t in course.graph.topics]
+    students = []
+    for row in teacher_students(db):
+        mastery = states[row["user_id"]]["mastery"]
+        students.append({
+            "user_id": row["user_id"],
+            "dropout_risk": row["dropout_risk"],
+            "cells": {t["id"]: (round(mastery[t["id"]], 3) if t["id"] in mastery else None) for t in topics},
+        })
+    return {"course_id": course.id, "course_title": course.title, "topics": topics, "students": students}

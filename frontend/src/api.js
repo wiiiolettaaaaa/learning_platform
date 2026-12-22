@@ -57,6 +57,7 @@ export const api = {
     request(`/profile/${encodeURIComponent(uid)}/history?course=${encodeURIComponent(course)}`),
   teacherStudents: () => request("/teacher/students"),
   teacherTopics: () => request("/teacher/topics"),
+  teacherHeatmap: (course) => request(`/teacher/heatmap?course=${encodeURIComponent(course)}`),
   teacherStudent: (username) => request(`/teacher/students/${encodeURIComponent(username)}`),
   profile: (uid, course) => request(`/profile/${encodeURIComponent(uid)}?course=${encodeURIComponent(course)}`),
 };

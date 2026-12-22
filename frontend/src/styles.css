@@ -52,3 +52,11 @@ tr.selected td { background: #e8edff; }
 
 .explanation { background: #fff8e1; border-left: 4px solid #f5b400; padding: 8px 12px; border-radius: 6px; }
 .difficulty { margin: -6px 0 10px; font-size: 13px; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; font-size: 13px; color: #495057; }
+.legend i { display: inline-block; width: 14px; height: 14px; border: 2px solid; border-radius: 4px; vertical-align: -2px; margin-right: 5px; }
+.heat { border-collapse: separate; border-spacing: 3px; font-size: 13px; width: 100%; }
+.heat th { font-weight: 600; font-size: 12px; text-align: center; padding: 4px; }
+.heat th:first-child, .heat td:first-child { text-align: left; }
+.heat .cell { text-align: center; border-radius: 6px; padding: 8px 4px; min-width: 64px; }
+.table-wrap h3 { margin-top: 22px; }
