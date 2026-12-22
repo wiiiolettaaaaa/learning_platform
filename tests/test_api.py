@@ -106,8 +106,9 @@ class ApiTests(unittest.TestCase):
 
     def test_answer_flow_returns_explanation_and_updates_profile(self):
         h = self.signup("api_user10")
+        right = next(q["answer"] for q in main.COURSES["python"].questions["variables"] if q["id"] == "v1")
         r = self.c.post("/answers/check", headers=h,
-                        json={"topic_id": "variables", "question_id": "v1", "choice": 1})
+                        json={"topic_id": "variables", "question_id": "v1", "choice": right})
         self.assertEqual(r.status_code, 200)
         body = r.json()
         self.assertTrue(body["correct"])

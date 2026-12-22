@@ -4,12 +4,12 @@
       "id": "sel1",
       "text": "Яка команда SQL повертає дані з таблиці?",
       "options": [
-        "SELECT",
-        "INSERT",
+        "CREATE",
         "UPDATE",
-        "CREATE"
+        "INSERT",
+        "SELECT"
       ],
-      "answer": 0,
+      "answer": 3,
       "difficulty": 1,
       "explanation": "SELECT повертає дані; INSERT додає, UPDATE змінює, CREATE створює об’єкти."
     },
@@ -17,10 +17,10 @@
       "id": "sel2",
       "text": "Що означає символ * у запиті SELECT * FROM users?",
       "options": [
-        "Лише перший рядок",
-        "Усі стовпці таблиці",
         "Кількість рядків",
-        "Помилку"
+        "Усі стовпці таблиці",
+        "Помилку",
+        "Лише перший рядок"
       ],
       "answer": 1,
       "difficulty": 1,
@@ -32,8 +32,8 @@
       "options": [
         "SELECT name, age FROM users",
         "FROM users SELECT *",
-        "GET name, age FROM users",
-        "SELECT (name age) FROM users"
+        "SELECT (name age) FROM users",
+        "GET name, age FROM users"
       ],
       "answer": 0,
       "difficulty": 1,
@@ -43,12 +43,12 @@
       "id": "sel4",
       "text": "Яке ключове слово прибирає дублікати у результаті вибірки?",
       "options": [
+        "DISTINCT",
         "SINGLE",
         "NODUP",
-        "DISTINCT",
         "UNIQUE KEY"
       ],
-      "answer": 2,
+      "answer": 0,
       "difficulty": 2,
       "explanation": "DISTINCT прибирає повторювані рядки з результату."
     },
@@ -56,12 +56,12 @@
       "id": "sel5",
       "text": "Для чого в запиті використовують псевдонім через AS?",
       "options": [
+        "Щоб дати стовпцю або таблиці тимчасове ім’я",
         "Щоб видалити стовпець",
         "Щоб створити індекс",
-        "Щоб дати стовпцю або таблиці тимчасове ім’я",
         "Щоб відсортувати дані"
       ],
-      "answer": 2,
+      "answer": 0,
       "difficulty": 2,
       "explanation": "AS задає псевдонім — тимчасове ім’я стовпця або таблиці в межах запиту."
     },
@@ -69,14 +69,66 @@
       "id": "sel6",
       "text": "Яка частина запиту вказує таблицю-джерело даних?",
       "options": [
+        "FROM",
         "HAVING",
-        "WHERE",
         "LIMIT",
-        "FROM"
+        "WHERE"
       ],
-      "answer": 3,
+      "answer": 0,
       "difficulty": 1,
       "explanation": "Таблицю-джерело вказує FROM."
+    },
+    {
+      "id": "sel7",
+      "text": "Яка команда вибере всі стовпці таблиці orders?",
+      "options": [
+        "SELECT * FROM orders",
+        "SELECT ALL orders",
+        "GET * FROM orders",
+        "SHOW * FROM orders"
+      ],
+      "answer": 0,
+      "difficulty": 1,
+      "explanation": "Зірочка після SELECT означає всі стовпці, а таблицю вказує FROM."
+    },
+    {
+      "id": "sel8",
+      "text": "Що поверне запит SELECT 2 + 3 ?",
+      "options": [
+        "23",
+        "5",
+        "Помилку",
+        "NULL"
+      ],
+      "answer": 1,
+      "difficulty": 2,
+      "explanation": "SELECT може обчислювати вирази без таблиці: результат — 5."
+    },
+    {
+      "id": "sel9",
+      "text": "Як вивести стовпець price, збільшений на 10, під назвою new_price?",
+      "options": [
+        "SELECT price AS new_price + 10 FROM goods",
+        "SELECT price + 10 = new_price FROM goods",
+        "SELECT new_price AS price + 10 FROM goods",
+        "SELECT price + 10 AS new_price FROM goods"
+      ],
+      "answer": 3,
+      "difficulty": 2,
+      "explanation": "Вираз обчислюється в SELECT, а псевдонім задають після нього через AS."
+    },
+    {
+      "id": "sel10",
+      "text": "Скільки рядків поверне SELECT DISTINCT city FROM users, якщо міста: Київ, Львів, Київ, Одеса, Львів?",
+      "options": [
+        "3 рядки",
+        "2 рядки",
+        "1 рядок",
+        "5 рядків"
+      ],
+      "answer": 0,
+      "difficulty": 3,
+      "explanation": "DISTINCT залишає унікальні значення: Київ, Львів, Одеса — три."
     }
   ],
   "sql_where": [
@@ -84,12 +136,12 @@
       "id": "whr1",
       "text": "Яка умова залишить лише рядки, де age більше 18?",
       "options": [
-        "IF age > 18",
         "WHERE age > 18",
+        "HAVING age < 18",
         "FILTER age > 18",
-        "HAVING age < 18"
+        "IF age > 18"
       ],
-      "answer": 1,
+      "answer": 0,
       "difficulty": 1,
       "explanation": "Фільтрацію рядків виконує WHERE; умова age > 18 залишає лише дорослих."
     },
@@ -97,8 +149,8 @@
       "id": "whr2",
       "text": "Який оператор перевіряє, чи значення належить заданому набору?",
       "options": [
-        "CONTAINS",
         "EXISTS ALL",
+        "CONTAINS",
         "WITHIN",
         "IN"
       ],
@@ -110,8 +162,8 @@
       "id": "whr3",
       "text": "Як перевірити, що поле email порожнє (NULL)?",
       "options": [
-        "email = NULL",
         "email == NULL",
+        "email = NULL",
         "email EMPTY",
         "email IS NULL"
       ],
@@ -123,12 +175,12 @@
       "id": "whr4",
       "text": "Що шукає умова name LIKE 'А%'?",
       "options": [
+        "Значення, що закінчуються на А",
         "Значення без літери А",
-        "Значення, що починаються з літери А",
         "Точний збіг з рядком 'А%'",
-        "Значення, що закінчуються на А"
+        "Значення, що починаються з літери А"
       ],
-      "answer": 1,
+      "answer": 3,
       "difficulty": 2,
       "explanation": "У LIKE символ % замінює будь-яку кількість символів, тож 'А%' — це значення, що починаються з А."
     },
@@ -136,12 +188,12 @@
       "id": "whr5",
       "text": "Який оператор вибирає значення в діапазоні, включно з межами?",
       "options": [
-        "BETWEEN",
-        "FROM TO",
+        "LIMIT",
         "RANGE",
-        "LIMIT"
+        "BETWEEN",
+        "FROM TO"
       ],
-      "answer": 0,
+      "answer": 2,
       "difficulty": 2,
       "explanation": "BETWEEN вибирає діапазон і включає обидві межі."
     },
@@ -150,13 +202,65 @@
       "text": "Що станеться з рядком, де a = 3 і b = 7, за умови WHERE a > 1 AND b < 5?",
       "options": [
         "Замість b буде NULL",
-        "Рядок не потрапить у результат",
         "Запит поверне помилку",
+        "Рядок не потрапить у результат",
         "Рядок потрапить у результат"
       ],
-      "answer": 1,
+      "answer": 2,
       "difficulty": 3,
       "explanation": "Умова b < 5 хибна, бо b = 7, а AND потребує обидві істинні, тому рядок до результату не потрапить."
+    },
+    {
+      "id": "whr7",
+      "text": "Який оператор залишає рядок, лише якщо обидві умови істинні?",
+      "options": [
+        "NOT",
+        "OR",
+        "AND",
+        "XOR"
+      ],
+      "answer": 2,
+      "difficulty": 1,
+      "explanation": "AND вимагає істинності обох умов, OR — хоча б однієї."
+    },
+    {
+      "id": "whr8",
+      "text": "Що вибере умова WHERE city IN ('Київ', 'Львів')?",
+      "options": [
+        "Лише перший збіг",
+        "Рядки, де одночасно Київ і Львів",
+        "Рядки з Києвом або Львовом",
+        "Рядки без цих міст"
+      ],
+      "answer": 2,
+      "difficulty": 2,
+      "explanation": "IN перевіряє належність до набору, тобто міста Київ або Львів."
+    },
+    {
+      "id": "whr9",
+      "text": "Яка умова вибере товари, назва яких закінчується на «ка»?",
+      "options": [
+        "name LIKE '%ка'",
+        "name = '%ка'",
+        "name ENDS 'ка'",
+        "name LIKE 'ка%'"
+      ],
+      "answer": 0,
+      "difficulty": 2,
+      "explanation": "Символ % замінює будь-який початок, тож '%ка' — значення, що закінчуються на «ка»."
+    },
+    {
+      "id": "whr10",
+      "text": "Що поверне запит із умовою WHERE price != NULL ?",
+      "options": [
+        "Усі рядки, де price не NULL",
+        "Помилку синтаксису",
+        "Жодного рядка",
+        "Усі рядки таблиці"
+      ],
+      "answer": 2,
+      "difficulty": 3,
+      "explanation": "Порівняння з NULL через != дає невідомий результат, тож жоден рядок не проходить. Потрібно писати IS NOT NULL."
     }
   ],
   "sql_order": [
@@ -164,9 +268,9 @@
       "id": "ord1",
       "text": "Яке ключове слово сортує результат вибірки?",
       "options": [
-        "ARRANGE",
-        "ORDER BY",
         "SORT",
+        "ORDER BY",
+        "ARRANGE",
         "GROUP BY"
       ],
       "answer": 1,
@@ -177,9 +281,9 @@
       "id": "ord2",
       "text": "Як відсортувати товари за ціною від більшої до меншої?",
       "options": [
+        "ORDER BY price DOWN",
         "ORDER price BACK",
         "SORT price DESC",
-        "ORDER BY price DOWN",
         "ORDER BY price DESC"
       ],
       "answer": 3,
@@ -190,12 +294,12 @@
       "id": "ord3",
       "text": "Що робить умова LIMIT 5?",
       "options": [
-        "Повертає рядки з номером 5",
         "Повертає не більше п’яти рядків",
-        "Видаляє п’ять рядків",
-        "Повертає п’ять стовпців"
+        "Повертає п’ять стовпців",
+        "Повертає рядки з номером 5",
+        "Видаляє п’ять рядків"
       ],
-      "answer": 1,
+      "answer": 0,
       "difficulty": 1,
       "explanation": "LIMIT 5 обмежує результат п’ятьма рядками, тобто не більше п’яти."
     },
@@ -203,12 +307,12 @@
       "id": "ord4",
       "text": "Яке сортування застосовується, якщо не вказано ASC чи DESC?",
       "options": [
-        "Сортування вимкнено",
-        "За зростанням",
+        "Випадкове",
         "За спаданням",
-        "Випадкове"
+        "Сортування вимкнено",
+        "За зростанням"
       ],
-      "answer": 1,
+      "answer": 3,
       "difficulty": 2,
       "explanation": "Якщо напрямок не вказано, застосовується ASC — за зростанням."
     },
@@ -229,14 +333,66 @@
       "id": "ord6",
       "text": "Який запит поверне три найдорожчі товари?",
       "options": [
-        "SELECT * FROM goods LIMIT 3 ORDER BY price DESC",
         "SELECT * FROM goods GROUP BY price LIMIT 3",
+        "SELECT * FROM goods LIMIT 3 ORDER BY price DESC",
         "SELECT * FROM goods ORDER BY price LIMIT 3",
         "SELECT * FROM goods ORDER BY price DESC LIMIT 3"
       ],
       "answer": 3,
       "difficulty": 3,
       "explanation": "Спершу ORDER BY price DESC, потім LIMIT 3: порядок слів у запиті фіксований."
+    },
+    {
+      "id": "ord7",
+      "text": "Яке сортування задає ORDER BY name ASC?",
+      "options": [
+        "Випадкове",
+        "Без сортування",
+        "За зростанням (від А до Я)",
+        "За спаданням"
+      ],
+      "answer": 2,
+      "difficulty": 1,
+      "explanation": "ASC означає сортування за зростанням, для рядків — за алфавітом."
+    },
+    {
+      "id": "ord8",
+      "text": "Де в запиті розташовують ORDER BY відносно WHERE?",
+      "options": [
+        "Після WHERE",
+        "Перед WHERE",
+        "Перед SELECT",
+        "Замість WHERE"
+      ],
+      "answer": 0,
+      "difficulty": 2,
+      "explanation": "Спочатку фільтрація (WHERE), потім сортування (ORDER BY)."
+    },
+    {
+      "id": "ord9",
+      "text": "Що робить LIMIT 2 OFFSET 3?",
+      "options": [
+        "Повертає два останні рядки",
+        "Повертає 3 рядки, пропустивши 2",
+        "Повертає 5 рядків",
+        "Пропускає 3 рядки й повертає наступні 2"
+      ],
+      "answer": 3,
+      "difficulty": 2,
+      "explanation": "OFFSET пропускає вказану кількість рядків, а LIMIT обмежує кількість після пропуску."
+    },
+    {
+      "id": "ord10",
+      "text": "Який запит поверне найдешевший товар?",
+      "options": [
+        "SELECT * FROM goods ORDER BY price LIMIT 1",
+        "SELECT MIN FROM goods",
+        "SELECT * FROM goods LIMIT 1 ORDER BY price",
+        "SELECT * FROM goods ORDER BY price DESC LIMIT 1"
+      ],
+      "answer": 0,
+      "difficulty": 3,
+      "explanation": "Сортування за зростанням ціни ставить найдешевший товар першим, а LIMIT 1 залишає його."
     }
   ],
   "sql_aggregate": [
@@ -244,12 +400,12 @@
       "id": "agg1",
       "text": "Яка функція рахує кількість рядків?",
       "options": [
-        "LEN",
         "COUNT",
-        "SUM",
-        "TOTAL"
+        "LEN",
+        "TOTAL",
+        "SUM"
       ],
-      "answer": 1,
+      "answer": 0,
       "difficulty": 1,
       "explanation": "COUNT рахує кількість рядків."
     },
@@ -257,12 +413,12 @@
       "id": "agg2",
       "text": "Що робить GROUP BY?",
       "options": [
-        "Сортує рядки за спаданням",
-        "З’єднує дві таблиці",
         "Фільтрує рядки до групування",
-        "Об’єднує рядки з однаковими значеннями у групи"
+        "Об’єднує рядки з однаковими значеннями у групи",
+        "З’єднує дві таблиці",
+        "Сортує рядки за спаданням"
       ],
-      "answer": 3,
+      "answer": 1,
       "difficulty": 2,
       "explanation": "GROUP BY об’єднує рядки з однаковими значеннями в групи, до яких застосовують агрегатні функції."
     },
@@ -270,12 +426,12 @@
       "id": "agg3",
       "text": "Яка частина запиту фільтрує вже згруповані результати?",
       "options": [
-        "ORDER BY",
         "FILTER",
         "HAVING",
+        "ORDER BY",
         "WHERE"
       ],
-      "answer": 2,
+      "answer": 1,
       "difficulty": 2,
       "explanation": "HAVING фільтрує вже згруповані результати, а WHERE працює до групування."
     },
@@ -283,12 +439,12 @@
       "id": "agg4",
       "text": "Яка функція обчислює середнє арифметичне?",
       "options": [
-        "AVG",
-        "MID",
         "MEAN",
-        "MEDIAN"
+        "MEDIAN",
+        "MID",
+        "AVG"
       ],
-      "answer": 0,
+      "answer": 3,
       "difficulty": 1,
       "explanation": "Середнє арифметичне обчислює AVG."
     },
@@ -296,10 +452,10 @@
       "id": "agg5",
       "text": "Що поверне SELECT COUNT(*) FROM t для порожньої таблиці?",
       "options": [
-        "NULL",
+        "1",
         "Помилку",
         "0",
-        "1"
+        "NULL"
       ],
       "answer": 2,
       "difficulty": 3,
@@ -309,14 +465,66 @@
       "id": "agg6",
       "text": "Який запит поверне кількість замовлень кожного клієнта?",
       "options": [
-        "SELECT GROUP BY client_id FROM orders",
         "SELECT client_id, COUNT(*) FROM orders GROUP BY client_id",
-        "SELECT client_id, COUNT(*) FROM orders",
-        "SELECT COUNT(client_id) FROM orders ORDER BY client_id"
+        "SELECT GROUP BY client_id FROM orders",
+        "SELECT COUNT(client_id) FROM orders ORDER BY client_id",
+        "SELECT client_id, COUNT(*) FROM orders"
       ],
-      "answer": 1,
+      "answer": 0,
       "difficulty": 3,
       "explanation": "Щоб порахувати замовлення кожного клієнта, потрібні COUNT(*) і GROUP BY client_id."
+    },
+    {
+      "id": "agg7",
+      "text": "Яка функція повертає найбільше значення стовпця?",
+      "options": [
+        "HIGH",
+        "TOP",
+        "MAX",
+        "LARGE"
+      ],
+      "answer": 2,
+      "difficulty": 1,
+      "explanation": "MAX повертає найбільше значення, MIN — найменше."
+    },
+    {
+      "id": "agg8",
+      "text": "Чим COUNT(email) відрізняється від COUNT(*)?",
+      "options": [
+        "COUNT(email) рахує лише унікальні значення",
+        "COUNT(email) не враховує рядки, де email дорівнює NULL",
+        "Нічим",
+        "COUNT(*) не враховує NULL"
+      ],
+      "answer": 1,
+      "difficulty": 2,
+      "explanation": "COUNT(*) рахує всі рядки, а COUNT(стовпець) пропускає NULL."
+    },
+    {
+      "id": "agg9",
+      "text": "Який запит поверне суму продажів кожного міста?",
+      "options": [
+        "SELECT city FROM sales GROUP BY SUM(amount)",
+        "SELECT SUM(city, amount) FROM sales",
+        "SELECT city, SUM(amount) FROM sales",
+        "SELECT city, SUM(amount) FROM sales GROUP BY city"
+      ],
+      "answer": 3,
+      "difficulty": 2,
+      "explanation": "Для суми по групах потрібні агрегатна функція в SELECT і GROUP BY за містом."
+    },
+    {
+      "id": "agg10",
+      "text": "Який запит залишить лише клієнтів із понад 3 замовленнями?",
+      "options": [
+        "SELECT client_id FROM orders WHERE COUNT(*) > 3 GROUP BY client_id",
+        "SELECT client_id FROM orders HAVING COUNT(*) > 3",
+        "SELECT client_id FROM orders GROUP BY client_id HAVING COUNT(*) > 3",
+        "SELECT client_id FROM orders GROUP BY client_id WHERE COUNT(*) > 3"
+      ],
+      "answer": 2,
+      "difficulty": 3,
+      "explanation": "Фільтр за агрегатом пишуть у HAVING після GROUP BY; WHERE агрегатні функції не приймає."
     }
   ],
   "sql_join": [
@@ -324,12 +532,12 @@
       "id": "jn1",
       "text": "Що робить INNER JOIN?",
       "options": [
-        "Об’єднує таблиці без умови",
         "Повертає лише рядки, що мають відповідність в обох таблицях",
         "Повертає всі рядки лівої таблиці",
-        "Повертає всі рядки обох таблиць"
+        "Повертає всі рядки обох таблиць",
+        "Об’єднує таблиці без умови"
       ],
-      "answer": 1,
+      "answer": 0,
       "difficulty": 2,
       "explanation": "INNER JOIN залишає лише ті рядки, для яких знайдено відповідність в обох таблицях."
     },
@@ -337,12 +545,12 @@
       "id": "jn2",
       "text": "Який JOIN залишає всі рядки лівої таблиці, навіть без відповідності?",
       "options": [
-        "INNER JOIN",
         "CROSS JOIN",
-        "LEFT JOIN",
-        "SELF JOIN"
+        "SELF JOIN",
+        "INNER JOIN",
+        "LEFT JOIN"
       ],
-      "answer": 2,
+      "answer": 3,
       "difficulty": 2,
       "explanation": "LEFT JOIN зберігає всі рядки лівої таблиці, навіть якщо відповідності в правій немає."
     },
@@ -351,11 +559,11 @@
       "text": "Яке ключове слово задає умову з’єднання таблиць?",
       "options": [
         "LINK",
+        "WHEN",
         "ON",
-        "BY",
-        "WHEN"
+        "BY"
       ],
-      "answer": 1,
+      "answer": 2,
       "difficulty": 1,
       "explanation": "Умову з’єднання таблиць задає ключове слово ON."
     },
@@ -363,12 +571,12 @@
       "id": "jn4",
       "text": "Що буде в стовпцях правої таблиці для рядка LEFT JOIN без відповідності?",
       "options": [
-        "Порожній рядок",
-        "0",
+        "NULL",
         "Запит завершиться помилкою",
-        "NULL"
+        "0",
+        "Порожній рядок"
       ],
-      "answer": 3,
+      "answer": 0,
       "difficulty": 3,
       "explanation": "Якщо відповідності немає, стовпці правої таблиці заповнюються значенням NULL."
     },
@@ -377,9 +585,9 @@
       "text": "Як називається стовпець, що посилається на первинний ключ іншої таблиці?",
       "options": [
         "Складений індекс",
-        "Тригер",
+        "Представлення",
         "Зовнішній ключ",
-        "Представлення"
+        "Тригер"
       ],
       "answer": 2,
       "difficulty": 2,
@@ -389,14 +597,66 @@
       "id": "jn6",
       "text": "Скільки рядків поверне CROSS JOIN таблиць із 3 і 4 рядками?",
       "options": [
-        "7",
         "12",
+        "7",
         "4",
         "3"
       ],
-      "answer": 1,
+      "answer": 0,
       "difficulty": 3,
       "explanation": "CROSS JOIN дає декартів добуток: 3 · 4 = 12 рядків."
+    },
+    {
+      "id": "jn7",
+      "text": "Яка умова з’єднає orders із users за ідентифікатором користувача?",
+      "options": [
+        "ON orders.user_id = users.id",
+        "ON orders = users",
+        "ON user_id",
+        "WHERE JOIN user_id"
+      ],
+      "answer": 0,
+      "difficulty": 2,
+      "explanation": "Умова ON порівнює стовпець-посилання (user_id) із первинним ключем (id)."
+    },
+    {
+      "id": "jn8",
+      "text": "Що буде з рядком лівої таблиці без пари в INNER JOIN?",
+      "options": [
+        "Потрапить у результат із NULL",
+        "Запит завершиться помилкою",
+        "Не потрапить у результат",
+        "Рядок буде продубльовано"
+      ],
+      "answer": 2,
+      "difficulty": 2,
+      "explanation": "INNER JOIN залишає лише рядки, що мають відповідність в обох таблицях."
+    },
+    {
+      "id": "jn9",
+      "text": "Навіщо псевдоніми таблиць у JOIN, наприклад FROM orders o JOIN users u?",
+      "options": [
+        "Вони обов’язкові в будь-якому запиті",
+        "Щоб видалити таблиці",
+        "Щоб прискорити запис на диск",
+        "Щоб скоротити запис і уникнути неоднозначності назв стовпців"
+      ],
+      "answer": 3,
+      "difficulty": 2,
+      "explanation": "Псевдоніми скорочують запис і дозволяють розрізнити однойменні стовпці різних таблиць."
+    },
+    {
+      "id": "jn10",
+      "text": "Скільки рядків поверне LEFT JOIN, якщо в лівій таблиці 5 рядків і кожен має рівно одну пару в правій?",
+      "options": [
+        "25 рядків",
+        "0 рядків",
+        "10 рядків",
+        "5 рядків"
+      ],
+      "answer": 3,
+      "difficulty": 3,
+      "explanation": "Кожен рядок лівої таблиці з однією парою дає один рядок результату, тож 5."
     }
   ]
 }
