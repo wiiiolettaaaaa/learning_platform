@@ -156,3 +156,8 @@ def teacher_student(username: str, user: dict = Depends(teacher_only)):
 @app.get("/teacher/topics")
 def teacher_topics(course: Optional[str] = None, user: dict = Depends(teacher_only)):
     return _call(service.teacher_topics, db, COURSES, course)
+
+
+@app.get("/teacher/heatmap")
+def teacher_heatmap(course: Optional[str] = None, user: dict = Depends(teacher_only)):
+    return _call(service.teacher_heatmap, db, COURSES, course)

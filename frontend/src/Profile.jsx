@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
 import { api } from "./api.js";
 import ProgressChart from "./ProgressChart.jsx";
+import KnowledgeMap from "./KnowledgeMap.jsx";
 
 export default function Profile({ userId, course }) {
   const [topics, setTopics] = useState([]);
   const [profile, setProfile] = useState(null);
+  const [next, setNext] = useState(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    Promise.all([api.topics(course), api.profile(userId, course)])
-      .then(([t, p]) => { setTopics(t); setProfile(p); })
+    Promise.all([api.topics(course), api.profile(userId, course), api.recommendation(userId, course)])
+      .then(([t, p, r]) => { setTopics(t); setProfile(p); setNext(r.topic_id || null); })
       .catch((e) => setError(e.message + ". Перевірте, чи запущено бекенд на порту 8000."));
   }, [userId, course]);
 
@@ -34,6 +36,8 @@ export default function Profile({ userId, course }) {
           </div>
         );
       })}
+      <h3>Карта знань</h3>
+      <KnowledgeMap topics={topics} mastery={profile.mastery} highlight={next} />
       <h3>Динаміка засвоєння</h3>
       <ProgressChart userId={userId} course={course} />
       <h3>Ризик відсіву</h3>

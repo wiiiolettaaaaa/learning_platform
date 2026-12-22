@@ -37,13 +37,19 @@ PROFILES = {
 }
 
 
-def seed_user(db, courses, username, accuracy, schedule, final_wrong, now, rng):
-    service.register(db, username, PASSWORD, now=now - timedelta(days=max(d for d, _ in schedule) + 1))
-    graph, questions = courses[COURSE_ID].graph, courses[COURSE_ID].questions
+# додаткова практика в іншому курсі: username: (курс, ймовірність правильної відповіді, розклад)
+EXTRA = {
+    "anna": ("sql", 0.95, [(2, 6), (1, 6)]),
+    "olena": ("sql", 0.9, [(3, 5)]),
+}
+
+
+def practice(db, courses, username, course_id, accuracy, schedule, final_wrong, now, rng):
+    graph, questions = courses[course_id].graph, courses[course_id].questions
     steps = [(d, i) for d, n in sorted(schedule, reverse=True) for i in range(n)]
     for idx, (days_ago, i) in enumerate(steps):
         moment = now - timedelta(days=days_ago, minutes=60 - 3 * i)
-        rec = service.recommendation(db, courses, username, COURSE_ID, now=moment)
+        rec = service.recommendation(db, courses, username, course_id, now=moment)
         # коли курс уже пройдено, студент повторює випадкову тему
         topic = rec.get("topic_id") or rng.choice(list(graph.topics))
         q = rng.choice(questions[topic])
@@ -51,6 +57,14 @@ def seed_user(db, courses, username, accuracy, schedule, final_wrong, now, rng):
         right = rng.random() < accuracy and not force_wrong
         choice = q["answer"] if right else (q["answer"] + 1 + rng.randrange(3)) % len(q["options"])
         service.check_answer(db, courses, username, topic, q["id"], choice, now=moment)
+
+
+def seed_user(db, courses, username, accuracy, schedule, final_wrong, now, rng):
+    service.register(db, username, PASSWORD, now=now - timedelta(days=max(d for d, _ in schedule) + 1))
+    practice(db, courses, username, COURSE_ID, accuracy, schedule, final_wrong, now, rng)
+    if username in EXTRA:
+        course_id, acc, extra_schedule = EXTRA[username]
+        practice(db, courses, username, course_id, acc, extra_schedule, 0, now, rng)
 
 
 def seed(db, courses, now=None, rng=None, reset=False):

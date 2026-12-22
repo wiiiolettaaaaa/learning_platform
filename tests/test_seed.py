@@ -33,6 +33,13 @@ class SeedTests(unittest.TestCase):
         self.assertEqual(set(self.run_seed()), set(PROFILES))
         self.assertEqual(set(self.rows()), set(PROFILES))
 
+    def test_extra_course_practice_is_seeded(self):
+        self.run_seed()
+        sql_topics = set(COURSES["sql"].graph.topics)
+        for name in ("anna", "olena"):
+            self.assertTrue(sql_topics & set(self.db.user_state(name)["mastery"]), name)
+        self.assertFalse(sql_topics & set(self.db.user_state("bohdan")["mastery"]))
+
     def test_profiles_look_different(self):
         self.run_seed()
         rows = self.rows()
