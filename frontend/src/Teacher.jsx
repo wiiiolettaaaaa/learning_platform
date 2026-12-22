@@ -84,6 +84,7 @@ export default function Teacher() {
   const [selected, setSelected] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [view, setView] = useState("students");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -108,6 +109,13 @@ export default function Teacher() {
 
   return (
     <div className="stack">
+      <nav className="subnav">
+        {[["students", "Студенти"], ["heatmap", "Теплова карта"], ["topics", "Теми"], ["editor", "Редактор курсу"]].map(([id, label]) => (
+          <button key={id} className={view === id ? "tab active" : "tab"} onClick={() => setView(id)}>{label}</button>
+        ))}
+      </nav>
+
+      {view === "students" && (<>
       <div className="card">
         <div className="row between">
           <h2>Студенти</h2>
@@ -144,12 +152,13 @@ export default function Teacher() {
       </div>
 
       {selected && <StudentCard username={selected} onClose={() => setSelected(null)} />}
+      </>)}
 
-      <Heatmap />
+      {view === "heatmap" && <Heatmap />}
 
-      <Editor />
+      {view === "editor" && <Editor />}
 
-      <div className="card">
+      {view === "topics" && <div className="card">
         <h2>Теми</h2>
         {weakest && (
           <p className="muted">Найскладніша тема за часткою правильних відповідей: <strong>{weakest.title}</strong> ({pct(weakest.accuracy)}).</p>
@@ -170,7 +179,7 @@ export default function Teacher() {
             ))}
           </tbody>
         </table>
-      </div>
+      </div>}
     </div>
   );
 }
