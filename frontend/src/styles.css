@@ -49,3 +49,6 @@ tr.selected td { background: #e8edff; }
 .chart .threshold { stroke: #9a6400; stroke-dasharray: 4 4; }
 .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: #2c3552; margin: 4px 0 12px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+
+.explanation { background: #fff8e1; border-left: 4px solid #f5b400; padding: 8px 12px; border-radius: 6px; }
+.difficulty { margin: -6px 0 10px; font-size: 13px; }

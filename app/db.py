@@ -128,6 +128,15 @@ class Database:
         return [{"topic_id": r["topic_id"], "correct": bool(r["correct"]),
                  "created_at": datetime.fromisoformat(r["created_at"])} for r in rows]
 
+    def recent_questions(self, username: str, topic_id: str, limit: int = 3) -> list:
+        """Ідентифікатори останніх питань теми, які бачив студент (від найновішого)."""
+        with self._conn() as conn:
+            rows = conn.execute(
+                "SELECT question_id FROM attempts WHERE username = ? AND topic_id = ? "
+                "AND question_id IS NOT NULL ORDER BY id DESC LIMIT ?", (username, topic_id, limit)
+            ).fetchall()
+        return [r["question_id"] for r in rows]
+
     def all_attempts(self) -> list:
         """Уся історія відповідей студентів (для збору навчальної вибірки): список словників."""
         with self._conn() as conn:
