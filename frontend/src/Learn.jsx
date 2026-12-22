@@ -49,12 +49,12 @@ export default function Learn({ userId, course }) {
   if (rec && rec.message) return <div className="card"><h2>🎉 {rec.message}</h2></div>;
 
   return (
-    <div className="card">
+    <div className="card question-card">
       <div className="badge">{rec.kind === "review" ? "Повторення" : "Нова тема"}</div>
       <h2>{topics[rec.topic_id] || rec.topic_id}</h2>
       <p className="muted">{rec.explanation}</p>
 
-      <h3>{question.text}</h3>
+      <h3 className="q-text">{question.text}</h3>
       <p className="muted difficulty">Складність: {"●".repeat(question.difficulty || 2)}{"○".repeat(3 - (question.difficulty || 2))}</p>
       <div className="options">
         {question.options.map((o, i) => {
@@ -64,7 +64,7 @@ export default function Learn({ userId, course }) {
             else if (i === result.choice) cls += " wrong";
           }
           return (
-            <button key={i} className={cls} disabled={!!result} onClick={() => answer(i)}>{o}</button>
+            <button key={i} className={cls} disabled={!!result} onClick={() => answer(i)}><b className="letter">{"ABCDEF"[i]}</b><span>{o}</span></button>
           );
         })}
       </div>
@@ -76,7 +76,7 @@ export default function Learn({ userId, course }) {
             <strong>{Math.round(result.mastery * 100)}%</strong>
           </p>
           {result.explanation && <p className="explanation">💡 {result.explanation}</p>}
-          <button onClick={() => loadNext(question.id)}>Далі</button>
+          <button className="btn" onClick={() => loadNext(question.id)}>Далі</button>
         </div>
       )}
     </div>

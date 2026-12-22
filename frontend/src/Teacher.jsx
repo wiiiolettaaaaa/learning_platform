@@ -78,13 +78,12 @@ function StudentCard({ username, onClose }) {
   );
 }
 
-export default function Teacher() {
+export default function Teacher({ view }) {
   const [students, setStudents] = useState([]);
   const [topics, setTopics] = useState([]);
   const [selected, setSelected] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [view, setView] = useState("students");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -109,16 +108,10 @@ export default function Teacher() {
 
   return (
     <div className="stack">
-      <nav className="subnav">
-        {[["students", "Студенти"], ["heatmap", "Теплова карта"], ["topics", "Теми"], ["editor", "Редактор курсу"]].map(([id, label]) => (
-          <button key={id} className={view === id ? "tab active" : "tab"} onClick={() => setView(id)}>{label}</button>
-        ))}
-      </nav>
-
       {view === "students" && (<>
       <div className="card">
         <div className="row between">
-          <h2>Студенти</h2>
+          <h2>Студенти групи</h2>
           <button onClick={load} disabled={loading}>{loading ? "Оновлення…" : "Оновити"}</button>
         </div>
         {students.length === 0 ? (

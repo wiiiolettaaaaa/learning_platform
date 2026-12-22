@@ -25,7 +25,6 @@ export default function Profile({ userId, course }) {
 
   return (
     <div className="card">
-      <h2>Профіль знань</h2>
       <nav className="subnav">
         {[["knowledge", "Засвоєння"], ["map", "Карта знань"], ["review", "Повторення"], ["progress", "Динаміка й ризик"]].map(([id, label]) => (
           <button key={id} className={view === id ? "tab active" : "tab"} onClick={() => setView(id)}>{label}</button>
