@@ -7,11 +7,12 @@ export default function Profile({ userId, course }) {
   const [topics, setTopics] = useState([]);
   const [profile, setProfile] = useState(null);
   const [next, setNext] = useState(null);
+  const [review, setReview] = useState([]);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    Promise.all([api.topics(course), api.profile(userId, course), api.recommendation(userId, course)])
-      .then(([t, p, r]) => { setTopics(t); setProfile(p); setNext(r.topic_id || null); })
+    Promise.all([api.topics(course), api.profile(userId, course), api.recommendation(userId, course), api.review(userId, course)])
+      .then(([t, p, r, rv]) => { setTopics(t); setProfile(p); setNext(r.topic_id || null); setReview(rv); })
       .catch((e) => setError(e.message + ". Перевірте, чи запущено бекенд на порту 8000."));
   }, [userId, course]);
 
@@ -38,6 +39,21 @@ export default function Profile({ userId, course }) {
       })}
       <h3>Карта знань</h3>
       <KnowledgeMap topics={topics} mastery={profile.mastery} highlight={next} />
+      <h3>Що варто повторити</h3>
+      {review.length === 0 ? (
+        <p className="muted">Поки немає засвоєних тем, які варто планувати до повторення.</p>
+      ) : (
+        <ul className="review">
+          {review.map((r) => (
+            <li key={r.topic_id} className={r.status}>
+              <span>{r.title}</span>
+              <span className="muted">
+                {r.status === "overdue" ? "повторити зараз" : `через ${r.due_in_days} дн.`} · остання практика {r.days_since} дн. тому
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
       <h3>Динаміка засвоєння</h3>
       <ProgressChart userId={userId} course={course} />
       <h3>Ризик відсіву</h3>

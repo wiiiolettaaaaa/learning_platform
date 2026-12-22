@@ -1,4 +1,5 @@
 """Бізнес-логіка API без залежності від FastAPI (щоб її можна було тестувати окремо)."""
+import math
 import random
 import re
 import time
@@ -9,7 +10,7 @@ from .auth import hash_password, verify_password
 from .courses import course_of_topic
 from .db import Database, UserExists
 from .knowledge import update_mastery
-from .recommender import recommend
+from .recommender import HALF_LIFE_DAYS, MASTERED, REVIEW_AT, recommend
 from .risk_model import mean_mastery, risk
 from .teacher import student_summary, topic_summary
 
@@ -92,6 +93,8 @@ def login_limited(db: Database, limiter: LoginLimiter, username: str, password: 
 def ensure_teacher(db: Database, password: str, username: str = "teacher", now=None):
     if db.get_user(username) is None:
         db.create_user(username, hash_password(password), "teacher", _now(now))
+
+MIN_ATTEMPTS = 5   # мінімум відповідей, щоб судити про питання
 
 
 def get_course(courses: dict, course_id=None):
@@ -268,3 +271,55 @@ def teacher_heatmap(db: Database, courses: dict, course_id=None) -> dict:
             "cells": {t["id"]: (round(mastery[t["id"]], 3) if t["id"] in mastery else None) for t in topics},
         })
     return {"course_id": course.id, "course_title": course.title, "topics": topics, "students": students}
+
+
+def review_forecast(db: Database, courses: dict, username: str, course_id=None, now=None) -> list:
+    """Коли засвоєні теми почнуть забуватися: через скільки днів ефективне засвоєння впаде нижче порога повторення."""
+    now = _now(now)
+    course = get_course(courses, course_id)
+    u = db.user_state(username)
+    rows = []
+    for t, p in u["mastery"].items():
+        if t not in course.graph.topics or p < MASTERED:
+            continue
+        since = (now - u["last"][t]).total_seconds() / 86400
+        left = HALF_LIFE_DAYS * math.log2(p / REVIEW_AT) - since
+        rows.append({"topic_id": t, "title": course.graph.title(t), "mastery": round(p, 3),
+                     "days_since": round(since, 1), "due_in_days": round(max(0.0, left), 1),
+                     "status": "overdue" if left <= 0 else "soon" if left <= 2 else "ok"})
+    return sorted(rows, key=lambda r: r["due_in_days"])
+
+
+def question_stats(db: Database, courses: dict, course_id=None) -> list:
+    """Аналіз питань за журналом: частка правильних відповідей і зауваження до складності чи ключа."""
+    course = get_course(courses, course_id)
+    counts = {}
+    for a in db.all_attempts():
+        if a["question_id"] is None:
+            continue
+        c = counts.setdefault(a["question_id"], [0, 0])
+        c[0] += 1
+        c[1] += a["correct"]
+    rows = []
+    for topic, qs in course.questions.items():
+        for q in qs:
+            n, ok = counts.get(q["id"], (0, 0))
+            rate = ok / n if n else None
+            suggested = None if n < MIN_ATTEMPTS else (1 if rate >= 0.85 else 2 if rate >= 0.5 else 3)
+            note = ("мало даних" if n < MIN_ATTEMPTS else
+                    "перевірте правильну відповідь" if rate < 0.2 else
+                    "складність не збігається з даними" if suggested != q.get("difficulty", 2) else "")
+            rows.append({"question_id": q["id"], "topic_id": topic, "topic_title": course.graph.title(topic),
+                         "text": q["text"], "difficulty": q.get("difficulty", 2), "attempts": n,
+                         "accuracy": None if rate is None else round(rate, 3),
+                         "suggested_difficulty": suggested, "note": note})
+    return sorted(rows, key=lambda r: (r["note"] in ("", "мало даних"), -(r["attempts"])))
+
+
+def course_questions(courses: dict, course_id=None) -> dict:
+    """Повний вміст курсу (разом із правильними відповідями) — лише для редактора викладача."""
+    course = get_course(courses, course_id)
+    return {"course_id": course.id, "title": course.title,
+            "topics": [{"id": t, "title": course.graph.title(t),
+                        "prerequisites": list(course.graph.prerequisites(t)),
+                        "questions": course.questions[t]} for t in course.graph.topics]}

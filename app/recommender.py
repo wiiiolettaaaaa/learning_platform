@@ -5,6 +5,7 @@ from .graph import KnowledgeGraph
 
 MASTERED = 0.85  # поріг засвоєння теми
 HALF_LIFE_DAYS = 7.0  # швидкість забування
+REVIEW_AT = 0.6  # нижче цього ефективного рівня тему слід повторити
 
 
 @dataclass
@@ -22,7 +23,7 @@ def effective_mastery(p: float, days_since: float) -> float:
 def recommend(graph: KnowledgeGraph, mastery: dict, days_since: dict):
     # 1) повторення: тема була засвоєна, але забулась
     for t, p in mastery.items():
-        if p >= MASTERED and effective_mastery(p, days_since.get(t, 0)) < 0.6:
+        if p >= MASTERED and effective_mastery(p, days_since.get(t, 0)) < REVIEW_AT:
             return Recommendation(t, "review",
                 f"Тему «{graph.title(t)}» варто повторити: минуло {days_since.get(t, 0):.0f} дн. без практики.")
     # 2) нова тема: усі передумови засвоєні, сама тема ще ні

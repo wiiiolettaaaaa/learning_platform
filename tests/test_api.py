@@ -168,5 +168,49 @@ class ApiTests(unittest.TestCase):
         self.assertIsNone(bad.headers.get("access-control-allow-origin"))
 
 
+    # --- прогноз повторення та редактор ---
+    def test_review_forecast_access(self):
+        h = self.signup("api_rev1")
+        self.assertEqual(self.c.get("/review/api_rev1", headers=h).status_code, 200)
+        self.assertEqual(self.c.get("/review/someone_else", headers=h).status_code, 403)
+        self.assertEqual(self.c.get("/review/api_rev1", headers=self.teacher()).status_code, 200)
+
+    def test_editor_is_teacher_only(self):
+        h = self.signup("api_ed1")
+        body = {"text": "Питання?", "options": ["a", "b"], "answer": 0, "difficulty": 1}
+        for method, path in (("get", "/teacher/questions"), ("get", "/teacher/course/python"),
+                             ("post", "/teacher/topics/loops/questions"),
+                             ("delete", "/teacher/topics/loops/questions/l1")):
+            r = getattr(self.c, method)(path, headers=h, **({"json": body} if method == "post" else {}))
+            self.assertEqual(r.status_code, 403, path)
+
+    def test_editor_flow_on_copy_of_courses(self):
+        import shutil
+        from pathlib import Path
+        from app.courses import load_courses
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        d = Path(tmp.name) / "courses"
+        shutil.copytree(main.COURSES_DIR, d)
+        old_dir, old_courses = main.COURSES_DIR, main.COURSES
+        main.COURSES_DIR, main.COURSES = d, load_courses(d)
+        self.addCleanup(lambda: (setattr(main, "COURSES_DIR", old_dir), setattr(main, "COURSES", old_courses)))
+        t = self.teacher()
+        body = {"text": "Нове питання?", "options": ["так", "ні"], "answer": 0, "difficulty": 2, "explanation": "Бо так."}
+        r = self.c.post("/teacher/topics/loops/questions", headers=t, json=body)
+        self.assertEqual(r.status_code, 200, r.text)
+        qid = r.json()["id"]
+        self.assertTrue(any(q["id"] == qid for tp in self.c.get("/teacher/course/python", headers=t).json()["topics"]
+                            for q in tp["questions"]))
+        self.assertEqual(self.c.post("/teacher/topics/loops/questions", headers=t,
+                                     json={**body, "answer": 9}).status_code, 400)
+        self.assertEqual(self.c.delete(f"/teacher/topics/loops/questions/{qid}", headers=t).status_code, 200)
+        self.assertEqual(self.c.delete(f"/teacher/topics/loops/questions/{qid}", headers=t).status_code, 404)
+        r = self.c.post("/teacher/courses/python/topics", headers=t,
+                        json={"id": "classes", "title": "Класи", "prerequisites": ["functions"], "question": body})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(self.c.get("/teacher/questions?course=python", headers=t).status_code, 200)
+
+
 if __name__ == "__main__":
     unittest.main()
