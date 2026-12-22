@@ -8,6 +8,7 @@ export default function Profile({ userId, course }) {
   const [profile, setProfile] = useState(null);
   const [next, setNext] = useState(null);
   const [review, setReview] = useState([]);
+  const [view, setView] = useState("knowledge");
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -25,7 +26,12 @@ export default function Profile({ userId, course }) {
   return (
     <div className="card">
       <h2>Профіль знань</h2>
-      {topics.map((t) => {
+      <nav className="subnav">
+        {[["knowledge", "Засвоєння"], ["map", "Карта знань"], ["review", "Повторення"], ["progress", "Динаміка й ризик"]].map(([id, label]) => (
+          <button key={id} className={view === id ? "tab active" : "tab"} onClick={() => setView(id)}>{label}</button>
+        ))}
+      </nav>
+      {view === "knowledge" && topics.map((t) => {
         const p = profile.mastery[t.id] ?? 0;
         return (
           <div key={t.id} className="topic">
@@ -37,8 +43,11 @@ export default function Profile({ userId, course }) {
           </div>
         );
       })}
+      {view === "map" && <>
       <h3>Карта знань</h3>
       <KnowledgeMap topics={topics} mastery={profile.mastery} highlight={next} />
+      </>}
+      {view === "review" && <>
       <h3>Що варто повторити</h3>
       {review.length === 0 ? (
         <p className="muted">Поки немає засвоєних тем, які варто планувати до повторення.</p>
@@ -54,12 +63,15 @@ export default function Profile({ userId, course }) {
           ))}
         </ul>
       )}
+      </>}
+      {view === "progress" && <>
       <h3>Динаміка засвоєння</h3>
       <ProgressChart userId={userId} course={course} />
       <h3>Ризик відсіву</h3>
       <p>
         <strong>{riskLabel}</strong> <span className="muted">({risk})</span>
       </p>
+      </>}
     </div>
   );
 }

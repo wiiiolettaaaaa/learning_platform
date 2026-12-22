@@ -65,3 +65,5 @@ tr.selected td { background: #e8edff; }
 .review li { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid #e5e7eb; }
 .review li.overdue span:first-child { color: #b91c1c; font-weight: 600; }
 .review li.soon span:first-child { color: #b45309; font-weight: 600; }
+
+.subnav { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 12px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; }
