@@ -16,5 +16,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      # Тести використовують лише стандартну бібліотеку Python
+      - run: pip install fastapi httpx
       - run: python -m unittest discover -s tests -t . -v
