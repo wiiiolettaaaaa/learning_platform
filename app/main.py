@@ -116,7 +116,7 @@ def topics(course: Optional[str] = None, user: dict = Depends(current_user)):
 
 @app.get("/topics/{topic_id}/question")
 def question(topic_id: str, exclude: Optional[str] = None, user: dict = Depends(current_user)):
-    return _call(service.pick_question, COURSES, topic_id, exclude)
+    return _call(service.pick_adaptive_question, db, COURSES, user["username"], topic_id, exclude)
 
 
 @app.post("/answers/check")

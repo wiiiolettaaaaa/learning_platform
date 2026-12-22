@@ -55,6 +55,7 @@ export default function Learn({ userId, course }) {
       <p className="muted">{rec.explanation}</p>
 
       <h3>{question.text}</h3>
+      <p className="muted difficulty">Складність: {"●".repeat(question.difficulty || 2)}{"○".repeat(3 - (question.difficulty || 2))}</p>
       <div className="options">
         {question.options.map((o, i) => {
           let cls = "option";
@@ -74,6 +75,7 @@ export default function Learn({ userId, course }) {
             {result.correct ? "✅ Правильно!" : "❌ Неправильно."} Рівень засвоєння теми:{" "}
             <strong>{Math.round(result.mastery * 100)}%</strong>
           </p>
+          {result.explanation && <p className="explanation">💡 {result.explanation}</p>}
           <button onClick={() => loadNext(question.id)}>Далі</button>
         </div>
       )}

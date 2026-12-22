@@ -113,15 +113,38 @@ def course_topics(courses: dict, course_id=None) -> list:
             for t in c.graph.topics]
 
 
-def pick_question(courses: dict, topic_id: str, exclude=None, rng=random) -> dict:
+def target_difficulty(p_known: float) -> int:
+    """Бажана складність питання (1–3) залежно від поточного засвоєння теми."""
+    return 1 if p_known < 0.4 else 2 if p_known < 0.7 else 3
+
+
+def pick_question(courses: dict, topic_id: str, exclude=None, rng=random,
+                  mastery=None, recent=()) -> dict:
+    """Обирає питання теми. Без mastery — випадкове (не те, що в exclude).
+    З mastery — адаптивно: уникає нещодавніх питань і бере складність, найближчу до рівня студента."""
     course = course_of_topic(courses, topic_id)
     if course is None:
         raise ServiceError(404, "Невідома тема")
     pool = course.questions.get(topic_id, [])
     if not pool:
         raise ServiceError(404, "Для теми ще немає питань")
-    q = rng.choice([x for x in pool if x["id"] != exclude] or pool)
-    return {"id": q["id"], "topic_id": topic_id, "text": q["text"], "options": q["options"]}
+    avoid = set(recent) | {exclude}
+    candidates = [x for x in pool if x["id"] not in avoid] or [x for x in pool if x["id"] != exclude] or pool
+    if mastery is not None:
+        target = target_difficulty(mastery)
+        gap = min(abs(x.get("difficulty", 2) - target) for x in candidates)
+        candidates = [x for x in candidates if abs(x.get("difficulty", 2) - target) == gap]
+    q = rng.choice(candidates)
+    return {"id": q["id"], "topic_id": topic_id, "text": q["text"], "options": q["options"],
+            "difficulty": q.get("difficulty", 2)}
+
+
+def pick_adaptive_question(db: Database, courses: dict, username: str, topic_id: str,
+                           exclude=None, rng=random) -> dict:
+    """Адаптивний вибір питання з урахуванням засвоєння теми й історії відповідей студента."""
+    p = db.user_state(username)["mastery"].get(topic_id, 0.2)
+    recent = db.recent_questions(username, topic_id, 3)
+    return pick_question(courses, topic_id, exclude, rng, mastery=p, recent=recent)
 
 
 def check_answer(db: Database, courses: dict, username: str, topic_id: str,
@@ -138,7 +161,8 @@ def check_answer(db: Database, courses: dict, username: str, topic_id: str,
     state = db.user_state(username)
     new_p = update_mastery(state["mastery"].get(topic_id, 0.2), correct)
     db.record_answer(username, topic_id, question_id, correct, new_p, _now(now))
-    return {"correct": correct, "correct_choice": q["answer"], "mastery": round(new_p, 3)}
+    return {"correct": correct, "correct_choice": q["answer"], "mastery": round(new_p, 3),
+            "explanation": q.get("explanation", "")}
 
 
 def profile(db: Database, courses: dict, username: str, course_id=None, now=None) -> dict:
