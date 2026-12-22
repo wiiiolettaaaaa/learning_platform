@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "./api.js";
 import ProgressChart from "./ProgressChart.jsx";
 import Heatmap from "./Heatmap.jsx";
+import Editor from "./Editor.jsx";
 
 const riskInfo = (r) =>
   r < 0.3 ? { label: "низький", cls: "low" } : r < 0.6 ? { label: "середній", cls: "mid" } : { label: "високий", cls: "high" };
@@ -145,6 +146,8 @@ export default function Teacher() {
       {selected && <StudentCard username={selected} onClose={() => setSelected(null)} />}
 
       <Heatmap />
+
+      <Editor />
 
       <div className="card">
         <h2>Теми</h2>

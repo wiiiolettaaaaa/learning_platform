@@ -60,3 +60,8 @@ tr.selected td { background: #e8edff; }
 .heat th:first-child, .heat td:first-child { text-align: left; }
 .heat .cell { text-align: center; border-radius: 6px; padding: 8px 4px; min-width: 64px; }
 .table-wrap h3 { margin-top: 22px; }
+
+.review { list-style: none; padding: 0; margin: 0 0 12px; }
+.review li { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid #e5e7eb; }
+.review li.overdue span:first-child { color: #b91c1c; font-weight: 600; }
+.review li.soon span:first-child { color: #b45309; font-weight: 600; }

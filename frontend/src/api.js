@@ -58,6 +58,15 @@ export const api = {
   teacherStudents: () => request("/teacher/students"),
   teacherTopics: () => request("/teacher/topics"),
   teacherHeatmap: (course) => request(`/teacher/heatmap?course=${encodeURIComponent(course)}`),
+  review: (uid, course) => request(`/review/${encodeURIComponent(uid)}?course=${encodeURIComponent(course)}`),
+  teacherQuestions: (course) => request(`/teacher/questions?course=${encodeURIComponent(course)}`),
+  teacherCourse: (course) => request(`/teacher/course/${encodeURIComponent(course)}`),
+  addQuestion: (topic, body) =>
+    request(`/teacher/topics/${encodeURIComponent(topic)}/questions`, { method: "POST", body: JSON.stringify(body) }),
+  deleteQuestion: (topic, id) =>
+    request(`/teacher/topics/${encodeURIComponent(topic)}/questions/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  addTopic: (course, body) =>
+    request(`/teacher/courses/${encodeURIComponent(course)}/topics`, { method: "POST", body: JSON.stringify(body) }),
   teacherStudent: (username) => request(`/teacher/students/${encodeURIComponent(username)}`),
   profile: (uid, course) => request(`/profile/${encodeURIComponent(uid)}?course=${encodeURIComponent(course)}`),
 };

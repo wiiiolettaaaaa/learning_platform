@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 
-from . import service
+from . import editor, service
 from .auth import AuthError, create_token, decode_token, get_secret
 from .db import Database
 from .courses import load_courses
@@ -16,7 +16,8 @@ from .courses import load_courses
 BASE = Path(__file__).parent.parent
 TOKEN_TTL = 12 * 3600  # 12 годин
 
-COURSES = load_courses(BASE / "data" / "courses")
+COURSES_DIR = Path(os.environ.get("COURSES_DIR", BASE / "data" / "courses"))
+COURSES = load_courses(COURSES_DIR)
 
 db = Database(os.environ.get("DATABASE_PATH", BASE / "data" / "app.db"))
 db.init()
@@ -38,6 +39,21 @@ limiter = service.LoginLimiter()
 class Credentials(BaseModel):
     username: str
     password: str
+
+
+class QuestionIn(BaseModel):
+    text: str
+    options: list[str]
+    answer: int
+    difficulty: int = 2
+    explanation: str = ""
+
+
+class TopicIn(BaseModel):
+    id: str
+    title: str
+    prerequisites: list[str] = []
+    question: QuestionIn
 
 
 class AnswerCheck(BaseModel):
@@ -161,3 +177,36 @@ def teacher_topics(course: Optional[str] = None, user: dict = Depends(teacher_on
 @app.get("/teacher/heatmap")
 def teacher_heatmap(course: Optional[str] = None, user: dict = Depends(teacher_only)):
     return _call(service.teacher_heatmap, db, COURSES, course)
+
+
+@app.get("/teacher/questions")
+def teacher_questions(course: Optional[str] = None, user: dict = Depends(teacher_only)):
+    return _call(service.question_stats, db, COURSES, course)
+
+
+@app.get("/teacher/course/{course_id}")
+def teacher_course(course_id: str, user: dict = Depends(teacher_only)):
+    return _call(service.course_questions, COURSES, course_id)
+
+
+@app.post("/teacher/topics/{topic_id}/questions")
+def teacher_add_question(topic_id: str, q: QuestionIn, user: dict = Depends(teacher_only)):
+    return _call(editor.add_question, COURSES, COURSES_DIR, topic_id, q.model_dump())
+
+
+@app.delete("/teacher/topics/{topic_id}/questions/{question_id}")
+def teacher_delete_question(topic_id: str, question_id: str, user: dict = Depends(teacher_only)):
+    _call(editor.delete_question, COURSES, COURSES_DIR, topic_id, question_id)
+    return {"deleted": question_id}
+
+
+@app.post("/teacher/courses/{course_id}/topics")
+def teacher_add_topic(course_id: str, t: TopicIn, user: dict = Depends(teacher_only)):
+    return _call(editor.add_topic, COURSES, COURSES_DIR, course_id, t.id, t.title, t.prerequisites,
+                 t.question.model_dump())
+
+
+@app.get("/review/{user_id}")
+def review(user_id: str, course: Optional[str] = None, user: dict = Depends(current_user)):
+    _own_or_teacher(user, user_id)
+    return _call(service.review_forecast, db, COURSES, service.normalize_username(user_id), course)
