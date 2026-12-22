@@ -25,6 +25,24 @@ class DataTest(unittest.TestCase):
             for topic, qs in course.questions.items():
                 self.assertGreaterEqual(len({q["difficulty"] for q in qs}), 2, topic)
 
+    def test_at_least_ten_questions_per_topic_with_all_levels(self):
+        for course in COURSES.values():
+            for topic, qs in course.questions.items():
+                self.assertGreaterEqual(len(qs), 10, topic)
+                self.assertEqual({q["difficulty"] for q in qs}, {1, 2, 3}, topic)
+
+    def test_correct_answers_are_spread_across_positions(self):
+        from collections import Counter
+        for course in COURSES.values():
+            pos = Counter(q["answer"] for qs in course.questions.values() for q in qs)
+            self.assertLess(max(pos.values()) / sum(pos.values()), 0.4, dict(pos))
+
+    def test_options_within_question_are_distinct(self):
+        for course in COURSES.values():
+            for qs in course.questions.values():
+                for q in qs:
+                    self.assertEqual(len(q["options"]), len(set(q["options"])), q["id"])
+
     def test_question_ids_unique(self):
         ids = [q["id"] for c in COURSES.values() for qs in c.questions.values() for q in qs]
         self.assertEqual(len(ids), len(set(ids)))
@@ -38,7 +56,7 @@ class AdaptiveTest(unittest.TestCase):
         rng = random.Random(1)
         for _ in range(30):
             self.assertEqual(service.pick_question(COURSES, "variables", rng=rng, mastery=0.1)["difficulty"], 1)
-            self.assertEqual(service.pick_question(COURSES, "variables", rng=rng, mastery=0.9)["difficulty"], 2)
+            self.assertEqual(service.pick_question(COURSES, "variables", rng=rng, mastery=0.9)["difficulty"], 3)
 
     def test_avoids_recent_questions(self):
         rng = random.Random(2)
@@ -69,7 +87,9 @@ class ExplanationTest(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_check_answer_returns_explanation(self):
-        r = service.check_answer(self.db, COURSES, "stud", "variables", "v1", 0)
+        q = next(x for x in COURSES["python"].questions["variables"] if x["id"] == "v1")
+        wrong = next(i for i in range(len(q["options"])) if i != q["answer"])
+        r = service.check_answer(self.db, COURSES, "stud", "variables", "v1", wrong)
         self.assertFalse(r["correct"])
         self.assertIn("float", r["explanation"])
 
